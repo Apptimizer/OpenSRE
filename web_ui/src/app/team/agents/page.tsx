@@ -33,7 +33,8 @@ import { apiFetch, readError } from '@/lib/apiClient';
 import { QuickStartWizard } from '@/components/onboarding/QuickStartWizard';
 import { ContinueOnboardingButton } from '@/components/onboarding/ContinueOnboardingButton';
 import { HelpTip } from '@/components/onboarding/HelpTip';
-import { PageHeader, Button, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Button, ErrorState, Skeleton, TeamPageShell, Panel, Chip, StatusDot, listRowHoverClass } from '@/components/ui-flow';
 
 interface AgentModel {
   name: string;
@@ -83,11 +84,28 @@ type RawMeResponse = {
   configs?: Record<string, unknown>;
 };
 
+// Phone list order for the topology: depth-first from the roots so sub-agents sit under their parent.
+function topologyRows(g: { nodes: { id: string; level: number }[]; edges: { from: string; to: string }[] }) {
+  const kids = (id: string) => g.edges.filter(e => e.from === id).map(e => e.to);
+  const rows: { id: string; depth: number; subCount: number }[] = [];
+  const seen = new Set<string>();
+  const walk = (id: string, depth: number) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    rows.push({ id, depth, subCount: kids(id).length });
+    kids(id).forEach(k => walk(k, depth + 1));
+  };
+  g.nodes.filter(n => n.level === 0).forEach(n => walk(n.id, 0));
+  g.nodes.forEach(n => walk(n.id, 0));
+  return rows;
+}
+
 export default function AgentSettingsPage() {
   const router = useRouter();
   const { identity } = useIdentity();
   const [agents, setAgents] = useState<Record<string, AgentConfig>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
   const [editingAgent, setEditingAgent] = useState<AgentConfig | null>(null);
@@ -138,7 +156,9 @@ export default function AgentSettingsPage() {
 
     try {
       const res = await fetch('/api/team/config');
-      if (res.ok) {
+      if (!res.ok) throw await responseError(res);
+      setLoadError(null);
+      {
         const data = await res.json();
         const agentsConfig = data.agents || {};
 
@@ -188,6 +208,7 @@ export default function AgentSettingsPage() {
       }
     } catch (e) {
       console.error('Failed to load agents:', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -397,22 +418,29 @@ export default function AgentSettingsPage() {
     return { nodes, edges, levels: sortedLevels, bounds, entranceAgentId: rootAgentId };
   }, [agents, remoteAgents, getEffectiveSubAgents, entranceAgentId]);
 
-  // Auto-center graph when it loads
+  // Fit the graph into the canvas (zoom <= 1.25 so small graphs stay crisp, not cartoonish; ~40px padding, legend strip kept clear), centered.
+  const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
+  const fitGraph = useCallback(() => {
+    const el = canvasEl;
+    if (!el || !graphLayout.bounds || graphLayout.nodes.length === 0) return;
+    const { minX, maxX, minY, maxY } = graphLayout.bounds;
+    // shortcut: node box assumed ~150x70 (nodes are centered on x, hang below y); measure DOM if cards grow.
+    const left = minX - 75, gw = maxX - minX + 150, gh = maxY - minY + 70;
+    const pad = 40, legend = 56;
+    const W = el.clientWidth, H = el.clientHeight - legend;
+    const z = Math.max(0.25, Math.min(1.25, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
+    setZoom(z);
+    setPanOffset({ x: (W - gw * z) / 2 - left * z, y: Math.max(pad / 2, (H - gh * z) / 2) - minY * z });
+  }, [graphLayout, canvasEl]);
+
   useEffect(() => {
-    if (graphLayout.nodes.length > 0 && graphLayout.bounds && typeof window !== 'undefined') {
-      const bounds = graphLayout.bounds;
-      const graphWidth = bounds.maxX - bounds.minX + 200; // Add padding
-      const graphHeight = bounds.maxY - bounds.minY + 200;
-      const viewportWidth = window.innerWidth * (selectedAgent ? 0.5 : 1);
-      const viewportHeight = window.innerHeight - 200;
-
-      // Center the graph in the viewport
-      const offsetX = (viewportWidth - graphWidth) / 2 - bounds.minX + 100;
-      const offsetY = (viewportHeight - graphHeight) / 2 - bounds.minY + 100;
-
-      setPanOffset({ x: offsetX, y: offsetY });
-    }
-  }, [graphLayout.nodes.length, graphLayout.bounds, selectedAgent]);
+    const el = canvasEl;
+    if (!el) return;
+    // ResizeObserver also fires once on observe, which does the initial fit.
+    const ro = new ResizeObserver(() => fitGraph());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitGraph, canvasEl]);
 
   const handleAgentClick = (agentId: string) => {
     setSelectedAgent(agentId);
@@ -437,7 +465,7 @@ export default function AgentSettingsPage() {
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
     const delta = -e.deltaY / 1000;
-    setZoom(prevZoom => Math.max(0.5, Math.min(1.5, prevZoom + delta)));
+    setZoom(prevZoom => Math.max(0.25, Math.min(1.5, prevZoom + delta)));
   }, []);
 
   // Mouse drag handlers for panning
@@ -552,6 +580,22 @@ export default function AgentSettingsPage() {
     );
   }
 
+  if (loadError && Object.keys(agents).length === 0) {
+    return (
+      <TeamPageShell
+        header={
+          <PageHeader
+            eyebrow="Workspace"
+            title="Agent Topology"
+            subtitle="Configure your multi-agent system topology, prompts, and behaviors"
+          />
+        }
+      >
+        <ErrorState title="Couldn't load agent topology" message={loadError} onRetry={loadAgents} />
+      </TeamPageShell>
+    );
+  }
+
   const currentAgent = selectedAgent ? agents[selectedAgent] : null;
 
   return (
@@ -561,8 +605,8 @@ export default function AgentSettingsPage() {
       header={
         <>
         <PageHeader
-          eyebrow="Agent Topology"
-          title="Agents"
+          eyebrow="Workspace"
+          title="Agent Topology"
           subtitle="Configure your multi-agent system topology, prompts, and behaviors"
           actions={
             <>
@@ -603,7 +647,7 @@ export default function AgentSettingsPage() {
 
               <div className="relative">
                 <Button
-                  variant="secondary"
+                  variant="soft"
                   onClick={() => setShowAgentTypeMenu(!showAgentTypeMenu)}
                 >
                   <Plus className="w-4 h-4" />
@@ -669,6 +713,10 @@ export default function AgentSettingsPage() {
           }
         />
 
+        {loadError && (
+          <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</p>
+        )}
+
         {message && (
           <div
             className={`p-3 rounded-xl flex items-center gap-3 ${
@@ -691,7 +739,7 @@ export default function AgentSettingsPage() {
         <div className="flex-1 flex min-h-0">
         {/* JSON stays in the 1240px column; visual topology fills full bleed width. */}
         {viewMode === 'json' ? (
-          <div className="flex-1 flex flex-col overflow-hidden max-w-[1240px] mx-auto px-10 py-6 w-full">
+          <div className="flex-1 flex flex-col overflow-hidden max-w-[1240px] mx-auto px-5 md:px-10 py-6 w-full">
             <div className="mb-4 flex items-center justify-between flex-shrink-0 w-full">
               <div className="flex items-center gap-3 text-sm text-slate-500">
                 <span className="flex items-center gap-1">
@@ -762,11 +810,40 @@ export default function AgentSettingsPage() {
           </div>
         ) : (
           /* Left Panel: Visual Topology */
-          <div className={`${selectedAgent ? 'w-1/2' : 'flex-1'} overflow-auto bg-slate-50 p-4 transition-all duration-300 relative`}>
+          <div className={`${selectedAgent ? 'hidden md:block md:w-1/2' : 'flex-1'} overflow-auto bg-slate-50 dark:bg-slate-900 p-4 transition-all duration-300 relative`}>
+            {/* Phone: the canvas is unreadable at 390px, so list the same nodes instead. */}
+            <Panel as="ul" className="md:hidden divide-y divide-slate-100 dark:divide-slate-700">
+              {topologyRows(graphLayout).map(({ id, depth, subCount }) => {
+                const a = agents[id] ?? remoteAgents.find(r => r.id === id);
+                if (!a) return null;
+                const enabled = (a as AgentConfig).enabled !== false;
+                return (
+                  <li
+                    key={id}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedAgent === id}
+                    onClick={() => handleAgentClick(id)}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleAgentClick(id); } }}
+                    className={`flex items-center gap-3 py-3 pr-4 cursor-pointer ${listRowHoverClass} ${selectedAgent === id ? 'bg-slate-50 dark:bg-slate-700' : ''}`}
+                    style={{ paddingLeft: 16 + depth * 20 }}
+                  >
+                    <Bot className="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                    <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-900 dark:text-white">{a.name || id}</span>
+                    {id === (effective as any)?.entrance_agent && (
+                      <Chip active tabIndex={-1} className="h-6! px-2! text-[11px]! pointer-events-none">Entrance</Chip>
+                    )}
+                    {subCount > 0 && <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{subCount} sub-agent{subCount === 1 ? '' : 's'}</span>}
+                    <StatusDot tone={enabled ? 'live' : 'idle'} label={enabled ? 'Enabled' : 'Disabled'} />
+                  </li>
+                );
+              })}
+            </Panel>
+
             {/* Zoom Controls */}
-            <div className="absolute top-4 right-4 z-20 flex items-center gap-1 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm">
+            <div className="hidden md:flex absolute top-4 right-4 z-20 items-center gap-1 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm">
               <button
-                onClick={() => setZoom(z => Math.max(0.5, z - 0.1))}
+                onClick={() => setZoom(z => Math.max(0.25, z - 0.1))}
                 className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-l-lg"
               >
                 −
@@ -776,15 +853,23 @@ export default function AgentSettingsPage() {
               </span>
               <button
                 onClick={() => setZoom(z => Math.min(1.5, z + 0.1))}
-                className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-r-lg"
+                className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
               >
                 +
+              </button>
+              <button
+                onClick={fitGraph}
+                aria-label="Fit graph to canvas"
+                className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-r-lg border-l border-slate-200 dark:border-slate-600"
+              >
+                Fit
               </button>
             </div>
 
           {/* Zoomable Canvas */}
           <div
-            className="relative min-h-[calc(100vh-200px)] overflow-hidden rounded-[1.5rem] border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800"
+            ref={setCanvasEl}
+            className="hidden md:block relative h-[360px] md:h-full md:min-h-[420px] overflow-hidden rounded-[1.5rem] border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800"
             onWheel={handleWheel}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
@@ -792,12 +877,15 @@ export default function AgentSettingsPage() {
             onMouseLeave={handleMouseLeave}
             style={{
               cursor: isDragging ? 'grabbing' : 'grab',
+              // Height follows the graph at max zoom (+ padding and legend), within 420..640px.
+              maxHeight: Math.min(640, Math.max(420, ((graphLayout.bounds?.maxY ?? 0) - (graphLayout.bounds?.minY ?? 0) + 70) * 1.25 + 136)),
             }}
           >
             <div
-              className="relative p-6"
+              className="relative"
               style={{
-                minWidth: '600px',
+                width: (graphLayout.bounds?.maxX ?? 0) + 150,
+                height: (graphLayout.bounds?.maxY ?? 0) + 120,
                 transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoom})`,
                 transformOrigin: '0 0',
               }}
@@ -897,8 +985,8 @@ export default function AgentSettingsPage() {
             </div>
 
             {/* Legend - Fixed position, outside transformed container */}
-            <div className="absolute bottom-4 left-4 p-3 bg-white/90 dark:bg-slate-800/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-700 z-10">
-              <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+            <div className="absolute bottom-3 left-3 right-3 md:right-auto px-3 py-2 bg-white/90 dark:bg-slate-800/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-700 z-10">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
                   <span>Enabled</span>
@@ -916,7 +1004,7 @@ export default function AgentSettingsPage() {
 
             {/* Click hint - Fixed position, outside transformed container */}
             {!selectedAgent && (
-              <div className="absolute bottom-4 right-4 text-xs text-slate-400 dark:text-slate-600 z-10">
+              <div className="hidden md:block absolute bottom-5 right-4 text-xs text-slate-400 dark:text-slate-500 z-10">
                 Click an agent to configure
               </div>
             )}
@@ -926,7 +1014,7 @@ export default function AgentSettingsPage() {
 
         {/* Right Panel: Agent Details (only in visual mode) */}
         {viewMode === 'visual' && selectedAgent && (
-          <div className="w-1/2 border-l border-slate-200 dark:border-slate-700 overflow-auto bg-white dark:bg-slate-800">
+          <div className="w-full md:w-1/2 md:border-l border-slate-200 dark:border-slate-700 overflow-auto bg-white dark:bg-slate-800">
             {currentAgent && editingAgent ? (
               <div className="p-6 space-y-6">
                 {/* Agent Header */}

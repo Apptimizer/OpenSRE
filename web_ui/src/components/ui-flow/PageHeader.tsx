@@ -20,7 +20,7 @@ export function PageHeader({
   backLabel?: string;
 }) {
   return (
-    <header className="flex items-end justify-between gap-10">
+    <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
       <div>
         {backHref ? (
           <Link
@@ -39,7 +39,7 @@ export function PageHeader({
         </h1>
         {subtitle ? <p className="mt-2 text-slate-500 text-sm max-w-2xl dark:text-slate-400">{subtitle}</p> : null}
       </div>
-      {actions ? <div className="shrink-0 flex items-center gap-3">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-3 sm:shrink-0">{actions}</div> : null}
     </header>
   );
 }

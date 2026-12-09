@@ -1891,7 +1891,7 @@ def list_unified_audit(
                     details={
                         "node_id": row.node_id,
                         "version": row.version,
-                        "diff": row.diff_json,
+                        "diff": row.change_diff,
                     },
                 )
             )

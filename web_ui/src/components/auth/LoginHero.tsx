@@ -42,7 +42,7 @@ export function LoginHero() {
 
           <a
             href="https://opensre.in"
-            className="text-sm text-emerald-700 hover:text-emerald-900 font-mono transition-colors"
+            className="text-sm font-semibold text-emerald-700 hover:text-emerald-900 transition-colors"
           >
             Learn more at opensre.in →
           </a>

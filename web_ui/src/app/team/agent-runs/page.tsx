@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react';
+import { responseError } from '@/lib/responseError';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { clsx } from 'clsx';
 import { useIdentity } from '@/lib/useIdentity';
@@ -26,6 +27,7 @@ import {
   PageHeader,
   Chip,
   EmptyState,
+  ErrorState,
   Button,
   Skeleton,
   Panel,
@@ -159,6 +161,7 @@ export default function TeamAgentRunsPage() {
   const [issueTypeVisibleCount, setIssueTypeVisibleCount] = useState(ISSUE_TYPE_INITIAL);
   const [searchText, setSearchText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const { open: openInvestigation, registerOnComplete } = useInvestigationLauncher();
   const teamId = identity?.team_node_id;
   const initialLoadDone = useRef(false);
@@ -173,16 +176,18 @@ export default function TeamAgentRunsPage() {
         ),
         fetch('/api/memory/episodes'),
       ]);
-      if (invRes.ok) {
-        const data = (await invRes.json()) as InvestigationsListResponse;
-        setConversations(data.items ?? []);
-        setInvestigationTotal(data.total ?? 0);
-        setRunningInvestigationCount(data.runningInvestigationCount ?? 0);
-      }
+      if (!invRes.ok) throw await responseError(invRes);
+      const data = (await invRes.json()) as InvestigationsListResponse;
+      setConversations(data.items ?? []);
+      setInvestigationTotal(data.total ?? 0);
+      setRunningInvestigationCount(data.runningInvestigationCount ?? 0);
+      setLoadError(null);
       if (episodesRes.ok) {
         const epData = await episodesRes.json();
         setEpisodes(epData.episodes ?? []);
       }
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
       initialLoadDone.current = true;
@@ -322,8 +327,8 @@ export default function TeamAgentRunsPage() {
       header={
         <div className="flex flex-wrap items-end justify-between gap-6">
           <PageHeader
-            eyebrow="Investigations"
-            title="Runs"
+            eyebrow="Workspace"
+            title="Investigations"
             subtitle="Episode and thread summaries"
           />
           {!loading && investigationTotal > 0 && (
@@ -356,19 +361,25 @@ export default function TeamAgentRunsPage() {
             <Skeleton key={i} className="h-28 w-full rounded-xl" />
           ))}
         </div>
+      ) : loadError && investigationTotal === 0 ? (
+        <ErrorState title="Couldn't load investigations" message={loadError} onRetry={() => loadRuns()} />
       ) : investigationTotal === 0 ? (
         <EmptyState
           title="No investigations yet"
           action={
             <Button variant="soft" onClick={openInvestigation}>
               <Plus className="w-3.5 h-3.5" />
-              New Investigation
+              New investigation
             </Button>
           }
         />
       ) : (
-        <div className="grid grid-cols-12 gap-10">
-          <aside className="col-span-12 lg:col-span-3">
+        <>
+        {loadError && (
+          <p role="alert" className="mb-4 text-sm text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</p>
+        )}
+        <div className="grid grid-cols-12 gap-y-6 lg:gap-x-10">
+          <aside className="hidden lg:block lg:col-span-3">
             <div className="sticky top-[80px] space-y-8">
               <div>
                 <FilterSectionLabel>Status</FilterSectionLabel>
@@ -451,7 +462,63 @@ export default function TeamAgentRunsPage() {
             </div>
           </aside>
 
-          <div className="col-span-12 lg:col-span-9">
+          <div className="col-span-12 lg:col-span-9 min-w-0">
+            {/* Phone: status, channel and issue type as one scrolling chip row */}
+            <div className="relative mb-4 lg:hidden">
+              <div className="-mx-5 px-5 flex items-center gap-2 whitespace-nowrap overflow-x-auto [scrollbar-width:none]">
+                {STATUS_OPTIONS.map((opt) => (
+                  <Chip
+                    key={opt.value}
+                    active={filterStatus === opt.value}
+                    onClick={() => setFilterStatus(opt.value)}
+                    className="normal-case"
+                  >
+                    {opt.value === 'all' ? 'All statuses' : opt.label}
+                  </Chip>
+                ))}
+                <span aria-hidden className="h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-600" />
+                <Chip
+                  active={filterChannel === 'all'}
+                  onClick={() => setFilterChannel('all')}
+                  className="normal-case"
+                >
+                  All channels
+                </Chip>
+                {channelOptions.map((ch) => (
+                  <Chip
+                    key={ch}
+                    active={filterChannel === ch}
+                    onClick={() => setFilterChannel(ch)}
+                    className="normal-case"
+                  >
+                    {ch.replace(/_/g, ' ')}
+                  </Chip>
+                ))}
+                {issueTypeFreqs.length > 0 && (
+                  <span aria-hidden className="h-5 w-px shrink-0 bg-slate-200 dark:bg-slate-600" />
+                )}
+                {visibleIssueTypes.map(({ value }) => (
+                  <Chip
+                    key={value}
+                    active={selectedIssueTypes.has(value)}
+                    onClick={() => toggleIssueType(value)}
+                    className="font-mono normal-case"
+                  >
+                    {value}
+                  </Chip>
+                ))}
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearAllFilters}
+                    className="shrink-0 px-2 text-[13px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div aria-hidden className="pointer-events-none absolute inset-y-0 -right-5 w-8 bg-gradient-to-l from-background" />
+            </div>
             <div className="relative mb-6">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
@@ -491,7 +558,7 @@ export default function TeamAgentRunsPage() {
                         type="button"
                         onClick={() => router.push(`/team/agent-runs/${conv.latestRun.id}`)}
                         className={clsx(
-                          'w-full text-left px-6 py-4',
+                          'w-full text-left px-4 sm:px-6 py-4',
                           listRowHoverClass,
                         )}
                       >
@@ -500,7 +567,7 @@ export default function TeamAgentRunsPage() {
                             <div className="flex flex-wrap items-center gap-2 mb-1.5">
                               <RunStatusBadge status={conv.latestRun.status} size="sm" />
                               {ep?.issue_type && (
-                                <span className="font-mono text-[12px] text-slate-500">
+                                <span className="font-mono text-[12px] text-slate-500 min-w-0 break-all">
                                   {ep.issue_type}
                                 </span>
                               )}
@@ -516,7 +583,7 @@ export default function TeamAgentRunsPage() {
                               </span>
                             </div>
 
-                            <p className="text-[14.5px] text-slate-900 leading-snug mb-2">
+                            <p className="text-[14.5px] text-slate-900 leading-snug mb-2 break-words">
                               {summary}
                             </p>
 
@@ -525,7 +592,7 @@ export default function TeamAgentRunsPage() {
                                 {ep.services.slice(0, 5).map((s) => (
                                   <span
                                     key={s}
-                                    className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-mono"
+                                    className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-mono max-w-full truncate"
                                   >
                                     {s}
                                   </span>
@@ -541,7 +608,7 @@ export default function TeamAgentRunsPage() {
                               {conv.firstRun.triggerActor?.trim() ? (
                                 <>
                                   <span>·</span>
-                                  <span>{conv.firstRun.triggerActor.trim()}</span>
+                                  <span className="min-w-0 break-all">{conv.firstRun.triggerActor.trim()}</span>
                                 </>
                               ) : null}
                               {duration && !isRunning && (
@@ -575,6 +642,7 @@ export default function TeamAgentRunsPage() {
             />
           </div>
         </div>
+        </>
       )}
     </TeamPageShell>
   );

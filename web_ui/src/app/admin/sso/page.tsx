@@ -10,12 +10,20 @@ import {
   TestTube, 
   CheckCircle,
   XCircle,
-  Loader2,
   Info,
   Chrome,
   Building2,
   Lock
 } from 'lucide-react';
+import { responseError } from '@/lib/responseError';
+import { TeamPageShell, PageHeader, Panel, Button, ErrorState, Skeleton } from '@/components/ui-flow';
+
+const inputClass =
+  'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500';
+const labelClass = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1';
+const hintClass = 'text-xs text-slate-500 dark:text-slate-400 mt-1';
+const sectionTitleClass = 'text-lg font-semibold text-slate-900 dark:text-white';
+
 
 interface SSOConfig {
   org_id: string;
@@ -40,26 +48,26 @@ const PROVIDER_PRESETS: Record<string, { name: string; icon: any; color: string;
   google: {
     name: 'Google Workspace',
     icon: Chrome,
-    color: 'text-stone-500',
+    color: 'text-slate-500',
     issuer: 'https://accounts.google.com',
     scopes: 'openid email profile',
   },
   azure: {
     name: 'Microsoft Entra ID',
     icon: Building2,
-    color: 'text-stone-500',
+    color: 'text-slate-500',
     scopes: 'openid email profile',
   },
   okta: {
     name: 'Okta',
     icon: Lock,
-    color: 'text-stone-500',
+    color: 'text-slate-500',
     scopes: 'openid email profile',
   },
   oidc: {
     name: 'Custom OIDC',
     icon: Shield,
-    color: 'text-stone-500',
+    color: 'text-slate-500',
     scopes: 'openid email profile',
   },
 };
@@ -68,6 +76,7 @@ export default function SSOSettingsPage() {
   const { identity, loading: identityLoading } = useIdentity();
   const [config, setConfig] = useState<SSOConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -89,8 +98,11 @@ export default function SSOSettingsPage() {
   const loadConfig = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await apiFetch(`/api/admin/orgs/${orgId}/sso-config`);
+      // 404 = SSO not configured yet (blank form is correct); anything else is a failed load.
+      if (!res.ok && res.status !== 404) throw await responseError(res);
       if (res.ok) {
         const data = await res.json();
         setConfig(data);
@@ -107,6 +119,7 @@ export default function SSOSettingsPage() {
       }
     } catch (e) {
       console.error('Failed to load SSO config', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -190,246 +203,272 @@ export default function SSOSettingsPage() {
     }
   };
 
+  const header = (
+    <PageHeader
+      eyebrow="Organization"
+      title="SSO"
+      subtitle="Configure SSO to allow your organization to sign in with your identity provider."
+    />
+  );
+
   if (identityLoading || loading) {
     return (
-      <div className="p-8 flex items-center justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-stone-400" />
-      </div>
+      <TeamPageShell header={header}>
+        <div className="space-y-6">
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-40 w-full rounded-2xl" />
+          <Skeleton className="h-72 w-full rounded-2xl" />
+        </div>
+      </TeamPageShell>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="p-8">
-        <div className="bg-clay-light/10 dark:bg-clay/20 border border-red-200 dark:border-red-800 rounded-xl p-6 text-center">
-          <p className="text-clay dark:text-clay-light">Admin access required</p>
+      <TeamPageShell header={header}>
+        <div className="rounded-2xl border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-900/20 p-6 text-center">
+          <p className="text-rose-700 dark:text-rose-300">Admin access required</p>
         </div>
-      </div>
+      </TeamPageShell>
+    );
+  }
+
+  // A blank form after a failed load would look like SSO is off; never let the admin save over it.
+  if (loadError && !config) {
+    return (
+      <TeamPageShell header={header}>
+        <ErrorState title="Couldn't load SSO settings" message={loadError} onRetry={loadConfig} />
+      </TeamPageShell>
     );
   }
 
   return (
-    <div className="p-8 max-w-3xl mx-auto">
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold text-stone-900 dark:text-white flex items-center gap-3">
-          <Shield className="w-7 h-7 text-stone-500" />
-          Single Sign-On
-        </h1>
-        <p className="text-sm text-stone-500 mt-2">
-          Configure SSO to allow your organization to sign in with your identity provider.
-        </p>
-      </div>
-
-      {/* Enable Toggle */}
-      <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-6 mb-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-stone-900 dark:text-white">Enable SSO</h2>
-            <p className="text-sm text-stone-500 mt-1">
-              When enabled, users can sign in with your identity provider.
-            </p>
-          </div>
-          <button
-            onClick={() => setEnabled(!enabled)}
-            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-              enabled ? 'bg-forest' : 'bg-stone-300 dark:bg-stone-600'
-            }`}
-          >
-            <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                enabled ? 'translate-x-6' : 'translate-x-1'
+    <TeamPageShell header={header}>
+      <div className="space-y-6">
+        {/* Enable Toggle */}
+        <Panel className="p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className={sectionTitleClass}>Enable SSO</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                When enabled, users can sign in with your identity provider.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              aria-label="Enable SSO"
+              onClick={() => setEnabled(!enabled)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                enabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'
               }`}
-            />
-          </button>
-        </div>
-      </div>
-
-      {/* Provider Selection */}
-      <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-6 mb-6">
-        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-4">Identity Provider</h2>
-        
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-          {Object.entries(PROVIDER_PRESETS).map(([key, preset]) => {
-            const Icon = preset.icon;
-            const isSelected = providerType === key;
-            return (
-              <button
-                key={key}
-                onClick={() => handleProviderChange(key)}
-                className={`p-4 rounded-xl border-2 transition-all ${
-                  isSelected
-                    ? 'border-forest bg-forest-light/10 dark:bg-forest/20'
-                    : 'border-stone-200 dark:border-stone-600 hover:border-stone-300 dark:hover:border-stone-600'
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  enabled ? 'translate-x-6' : 'translate-x-1'
                 }`}
-              >
-                <Icon className={`w-6 h-6 mx-auto mb-2 ${preset.color}`} />
-                <div className="text-xs font-medium text-center text-stone-900 dark:text-white">
-                  {preset.name}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              />
+            </button>
+          </div>
+        </Panel>
 
-      {/* Configuration Form */}
-      <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-6 mb-6 space-y-4">
-        <h2 className="text-lg font-semibold text-stone-900 dark:text-white mb-4">Configuration</h2>
+        {/* Provider + configuration only while SSO is on; form state stays in memory either way */}
+        {enabled && (
+        <>
+        {/* Provider Selection */}
+        <Panel className="p-6">
+          <h2 className={`${sectionTitleClass} mb-4`}>Identity Provider</h2>
 
-        {/* Azure-specific: Tenant ID */}
-        {providerType === 'azure' && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {Object.entries(PROVIDER_PRESETS).map(([key, preset]) => {
+              const Icon = preset.icon;
+              const isSelected = providerType === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleProviderChange(key)}
+                  className={`p-4 rounded-xl border-2 transition-colors ${
+                    isSelected
+                      ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20'
+                      : 'border-slate-200 dark:border-slate-600 hover:border-slate-300 dark:hover:border-slate-500'
+                  }`}
+                >
+                  <Icon className={`w-6 h-6 mx-auto mb-2 ${isSelected ? 'text-emerald-600 dark:text-emerald-300' : preset.color}`} />
+                  <div className="text-xs font-medium text-center text-slate-900 dark:text-white">
+                    {preset.name}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </Panel>
+
+        {/* Configuration Form */}
+        <Panel className="p-6 space-y-4">
+          <h2 className={sectionTitleClass}>Configuration</h2>
+
+          {/* Azure-specific: Tenant ID */}
+          {providerType === 'azure' && (
+            <div>
+              <label className={labelClass}>
+                Tenant ID <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                value={tenantId}
+                onChange={(e) => setTenantId(e.target.value)}
+                placeholder="your-tenant-id or common"
+                className={inputClass}
+              />
+              <p className={hintClass}>
+                Find this in Azure Portal → Entra ID → Overview
+              </p>
+            </div>
+          )}
+
+          {/* Generic OIDC: Issuer URL */}
+          {(providerType === 'oidc' || providerType === 'okta') && (
+            <div>
+              <label className={labelClass}>
+                Issuer URL <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="url"
+                value={issuer}
+                onChange={(e) => setIssuer(e.target.value)}
+                placeholder="https://your-idp.com"
+                className={inputClass}
+              />
+              <p className={hintClass}>
+                The OIDC issuer URL (must have /.well-known/openid-configuration)
+              </p>
+            </div>
+          )}
+
+          {/* Client ID */}
           <div>
-            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
-              Tenant ID <span className="text-clay">*</span>
+            <label className={labelClass}>
+              Client ID <span className="text-rose-600">*</span>
             </label>
             <input
               type="text"
-              value={tenantId}
-              onChange={(e) => setTenantId(e.target.value)}
-              placeholder="your-tenant-id or common"
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-900 dark:text-white"
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              placeholder="Your OAuth client ID"
+              className={inputClass}
             />
-            <p className="text-xs text-stone-500 mt-1">
-              Find this in Azure Portal → Entra ID → Overview
-            </p>
           </div>
-        )}
 
-        {/* Generic OIDC: Issuer URL */}
-        {(providerType === 'oidc' || providerType === 'okta') && (
+          {/* Client secret (env-only) */}
           <div>
-            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
-              Issuer URL <span className="text-clay">*</span>
+            <label className={labelClass}>
+              Client Secret
+            </label>
+            {config?.has_client_secret ? (
+              <p className="text-sm text-slate-600 dark:text-slate-300">SSO_CLIENT_SECRET detected on config-service</p>
+            ) : (
+              <Panel className="p-4 !bg-amber-50 dark:!bg-amber-500/10 border border-amber-200 dark:border-amber-500/40">
+                <p className="text-sm text-amber-800 dark:text-amber-200">
+                  <span className="font-semibold">SSO_CLIENT_SECRET not detected.</span> Set it on config-service (not in this form).
+                </p>
+              </Panel>
+            )}
+          </div>
+
+          {/* Admin Group */}
+          <div>
+            <label className={labelClass}>
+              Admin Group (optional)
             </label>
             <input
-              type="url"
-              value={issuer}
-              onChange={(e) => setIssuer(e.target.value)}
-              placeholder="https://your-idp.com"
-              className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-900 dark:text-white"
+              type="text"
+              value={adminGroup}
+              onChange={(e) => setAdminGroup(e.target.value)}
+              placeholder="e.g., opensre-admins"
+              className={inputClass}
             />
-            <p className="text-xs text-stone-500 mt-1">
-              The OIDC issuer URL (must have /.well-known/openid-configuration)
+            <p className={hintClass}>
+              Users in this group will get admin role
             </p>
+          </div>
+
+          {/* Allowed Domains */}
+          <div>
+            <label className={labelClass}>
+              Allowed Email Domains (optional)
+            </label>
+            <input
+              type="text"
+              value={allowedDomains}
+              onChange={(e) => setAllowedDomains(e.target.value)}
+              placeholder="e.g., company.com,subsidiary.com"
+              className={inputClass}
+            />
+            <p className={hintClass}>
+              Comma-separated list of allowed email domains
+            </p>
+          </div>
+        </Panel>
+        </>
+        )}
+
+        {/* Test Result */}
+        {testResult && (
+          <div className={`p-4 rounded-xl flex items-start gap-3 border ${
+            testResult.success
+              ? 'bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800'
+              : 'bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-500/40'
+          }`}>
+            {testResult.success ? (
+              <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
+            ) : (
+              <XCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
+            )}
+            <span className={`text-sm ${testResult.success ? 'text-green-700 dark:text-green-400' : 'text-rose-700 dark:text-rose-300'}`}>
+              {testResult.message}
+            </span>
           </div>
         )}
 
-        {/* Client ID */}
-        <div>
-          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
-            Client ID <span className="text-clay">*</span>
-          </label>
-          <input
-            type="text"
-            value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
-            placeholder="Your OAuth client ID"
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-900 dark:text-white"
-          />
-        </div>
+        {/* Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {enabled ? (
+            <Button onClick={handleTest} disabled={testing || !issuer}>
+              <TestTube className={`w-4 h-4 ${testing ? 'animate-pulse' : ''}`} />
+              {testing ? 'Testing...' : 'Test Connection'}
+            </Button>
+          ) : <span />}
 
-        {/* Client secret (env-only) */}
-        <div>
-          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
-            Client Secret
-          </label>
-          <p className="text-sm text-stone-600 dark:text-stone-300">
-            {config?.has_client_secret
-              ? 'SSO_CLIENT_SECRET detected on config-service'
-              : 'SSO_CLIENT_SECRET not detected — set it on config-service (not in this form)'}
-          </p>
-        </div>
-
-        {/* Admin Group */}
-        <div>
-          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
-            Admin Group (optional)
-          </label>
-          <input
-            type="text"
-            value={adminGroup}
-            onChange={(e) => setAdminGroup(e.target.value)}
-            placeholder="e.g., opensre-admins"
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-900 dark:text-white"
-          />
-          <p className="text-xs text-stone-500 mt-1">
-            Users in this group will get admin role
-          </p>
-        </div>
-
-        {/* Allowed Domains */}
-        <div>
-          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
-            Allowed Email Domains (optional)
-          </label>
-          <input
-            type="text"
-            value={allowedDomains}
-            onChange={(e) => setAllowedDomains(e.target.value)}
-            placeholder="e.g., company.com,subsidiary.com"
-            className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-900 dark:text-white"
-          />
-          <p className="text-xs text-stone-500 mt-1">
-            Comma-separated list of allowed email domains
-          </p>
-        </div>
-      </div>
-
-      {/* Test Result */}
-      {testResult && (
-        <div className={`mb-6 p-4 rounded-xl flex items-start gap-3 ${
-          testResult.success
-            ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
-            : 'bg-clay-light/10 dark:bg-clay/20 border border-red-200 dark:border-red-800'
-        }`}>
-          {testResult.success ? (
-            <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-          ) : (
-            <XCircle className="w-5 h-5 text-clay flex-shrink-0 mt-0.5" />
+          {/* Off with nothing saved: nothing to save. Off with a saved setup: Save persists the switch-off. */}
+          {(enabled || clientId) && (
+            <Button variant="soft" onClick={handleSave} disabled={saving || !clientId}>
+              <Save className="w-4 h-4" />
+              {saving ? 'Saving...' : 'Save Configuration'}
+            </Button>
           )}
-          <span className={`text-sm ${testResult.success ? 'text-green-700 dark:text-green-400' : 'text-clay-dark dark:text-clay-light'}`}>
-            {testResult.message}
-          </span>
         </div>
-      )}
 
-      {/* Actions */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={handleTest}
-          disabled={testing || !issuer}
-          className="flex items-center gap-2 px-4 py-2 text-sm bg-stone-100 dark:bg-stone-700 text-stone-700 dark:text-stone-300 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-50"
-        >
-          <TestTube className={`w-4 h-4 ${testing ? 'animate-pulse' : ''}`} />
-          {testing ? 'Testing...' : 'Test Connection'}
-        </button>
-
-        <button
-          onClick={handleSave}
-          disabled={saving || !clientId}
-          className="flex items-center gap-2 px-6 py-2 bg-forest text-white rounded-lg hover:bg-forest-dark disabled:opacity-50"
-        >
-          <Save className="w-4 h-4" />
-          {saving ? 'Saving...' : 'Save Configuration'}
-        </button>
-      </div>
-
-      {/* Info */}
-      <div className="mt-8 p-4 bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl">
-        <div className="flex items-start gap-3">
-          <Info className="w-5 h-5 text-stone-500 mt-0.5 flex-shrink-0" />
-          <div>
-            <p className="text-sm text-stone-800 dark:text-stone-200 font-medium">
-              After enabling SSO
-            </p>
-            <p className="text-sm text-stone-600 dark:text-stone-300 mt-1">
-              Your organization members will see a "Sign in with {PROVIDER_PRESETS[providerType]?.name}" button on the login page.
-              Token-based login will still work for service accounts and API access.
-            </p>
+        {/* Info */}
+        {enabled && (
+        <Panel className="p-4">
+          <div className="flex items-start gap-3">
+            <Info className="w-5 h-5 text-slate-500 mt-0.5 flex-shrink-0" />
+            <div>
+              <p className="text-sm text-slate-800 dark:text-slate-200 font-medium">
+                After enabling SSO
+              </p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                Your organization members will see a "Sign in with {PROVIDER_PRESETS[providerType]?.name}" button on the login page.
+                Token-based login will still work for service accounts and API access.
+              </p>
+            </div>
           </div>
-        </div>
+        </Panel>
+        )}
       </div>
-    </div>
+    </TeamPageShell>
   );
 }
-

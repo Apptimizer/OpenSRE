@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
 import {
-  LayoutTemplate,
   Search,
   Filter,
   Star,
@@ -15,7 +14,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
-import { PageHeader, Button, Skeleton } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, ErrorState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
 
 interface Template {
   id: string;
@@ -74,6 +74,7 @@ export default function TemplatesPage() {
   const { identity } = useIdentity();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateDetail | null>(null);
@@ -95,13 +96,14 @@ export default function TemplatesPage() {
       if (selectedCategory) params.set('category', selectedCategory);
       if (searchQuery) params.set('search', searchQuery);
 
+      setLoadError(null);
       const res = await apiFetch(`/api/team/templates?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTemplates(data.templates || []);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data = await res.json();
+      setTemplates(data.templates || []);
     } catch (e) {
       console.error('Failed to load templates:', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -177,9 +179,9 @@ export default function TemplatesPage() {
   const filteredTemplates = templates;
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <TeamPageShell>
       <PageHeader
-        eyebrow="Agent Topology"
+        eyebrow="Workspace"
         title="Templates"
         subtitle="Pre-configured agent systems optimized for specific use cases"
       />
@@ -227,8 +229,8 @@ export default function TemplatesPage() {
         )}
 
         {/* Filters */}
-        <div className="flex gap-4 mt-6">
-          <div className="flex-1 relative">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-6">
+          <div className="flex-1 min-w-0 relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
               type="text"
@@ -251,17 +253,40 @@ export default function TemplatesPage() {
           </select>
         </div>
 
+      {loadError && templates.length > 0 && (
+        <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">Couldn&apos;t refresh templates: {loadError}</p>
+      )}
+
       {/* Templates Grid */}
       {loading ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3 w-full max-w-2xl mx-auto">
           <Skeleton className="h-28 w-full rounded-xl" />
           <Skeleton className="h-28 w-full rounded-xl" />
         </div>
+      ) : loadError && templates.length === 0 ? (
+        <ErrorState title="Couldn't load templates" message={loadError} onRetry={loadTemplates} />
       ) : filteredTemplates.length === 0 ? (
-        <div className="text-center py-12">
-          <LayoutTemplate className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-          <p className="text-slate-600 dark:text-slate-400">No templates found</p>
-        </div>
+        <EmptyState
+          title={searchQuery || selectedCategory ? 'No templates found' : 'No templates yet'}
+          description={
+            searchQuery || selectedCategory
+              ? 'No templates match this search or category.'
+              : 'Templates published by your org will appear here.'
+          }
+          action={
+            searchQuery || selectedCategory ? (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('');
+                }}
+              >
+                Clear filters
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredTemplates.map((template) => (
@@ -463,6 +488,6 @@ export default function TemplatesPage() {
           </div>
         </div>
       )}
-    </div>
+    </TeamPageShell>
   );
 }

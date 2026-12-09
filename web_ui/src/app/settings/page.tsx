@@ -15,7 +15,6 @@ import {
   Sun,
   RefreshCcw,
   Bot,
-  ChevronRight,
   AlertTriangle,
   Shield,
   KeyRound,
@@ -45,7 +44,7 @@ import {
   HelpCircle,
   LogOut
 } from 'lucide-react';
-import { PageHeader } from '@/components/ui-flow';
+import { PageHeader, TeamPageShell } from '@/components/ui-flow';
 
 // Tab type
 type SettingsTab =
@@ -601,9 +600,9 @@ export default function SettingsPage() {
   const filteredTabs = tabs.filter(t => !t.adminOnly || isAdmin);
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <TeamPageShell>
       <PageHeader
-        eyebrow="Settings"
+        eyebrow="Workspace"
         title="Settings"
         subtitle={
           isAdmin
@@ -612,15 +611,15 @@ export default function SettingsPage() {
         }
       />
 
-      <div className="flex gap-8 mt-8">
-        {/* Sidebar */}
-        <div className="w-64 flex-shrink-0">
-          <nav className="space-y-1">
+      <div className="flex flex-col md:flex-row gap-6 md:gap-8">
+        {/* Sidebar: wrapping chip rows on phone, vertical list from md */}
+        <div className="relative md:w-64 md:flex-shrink-0 min-w-0">
+          <nav className="flex flex-wrap md:flex-nowrap md:flex-col gap-2 md:gap-1">
             {filteredTabs.map((tab) => (
             <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-full transition-colors ${
+                className={`shrink-0 md:w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-full transition-colors ${
                   activeTab === tab.id
                     ? 'bg-emerald-100/55 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'
                     : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -628,21 +627,20 @@ export default function SettingsPage() {
               >
                 <tab.icon className="w-4 h-4 shrink-0" />
                 <span className="flex-1 text-left whitespace-nowrap">{tab.name}</span>
-                <ChevronRight className={`w-4 h-4 shrink-0 transition-transform ${activeTab === tab.id ? 'rotate-90' : ''}`} />
             </button>
           ))}
           
           {/* Admin Links Section */}
           {isAdmin && (
             <>
-              <div className="pt-4 mt-4 border-t border-slate-200 dark:border-slate-700">
+              <div className="hidden md:block pt-4 mt-4 border-t border-slate-200 dark:border-slate-700">
                 <p className="px-3 text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Admin</p>
               </div>
               {adminLinks.map((link) => (
                 <button
                   key={link.href}
                   onClick={() => router.push(link.href)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="shrink-0 md:w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-colors text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <link.icon className="w-4 h-4" />
                   {link.name}
@@ -655,12 +653,12 @@ export default function SettingsPage() {
         </div>
 
         {/* Content */}
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           {/* General Tab */}
           {activeTab === 'general' && (
             <div className="space-y-6">
               <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Settings</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Appearance</h2>
 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between py-3">
@@ -1863,6 +1861,6 @@ export default function SettingsPage() {
           initialStep={quickStartInitialStep}
         />
       )}
-    </div>
+    </TeamPageShell>
   );
 }

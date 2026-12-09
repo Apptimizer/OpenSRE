@@ -6,7 +6,6 @@ import { defaultOrgId } from '@/lib/defaultOrgId';
 import { useIdentity } from '@/lib/useIdentity';
 import { useEffect, useState } from 'react';
 import {
-  KeyRound,
   Copy,
   RefreshCcw,
   ShieldCheck,
@@ -21,6 +20,7 @@ import {
   Plus,
   ChevronDown,
 } from 'lucide-react';
+import { TeamPageShell, PageHeader, Panel, StatCard, Button, EmptyState, ErrorState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 type TokenStatus = 'active' | 'expiring' | 'unused' | 'revoked';
 
@@ -50,6 +50,7 @@ export default function TokenManagementPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
   const [health, setHealth] = useState<TokenHealth>({ active: 0, expiring: 0, unused: 0, revoked: 0 });
   const [teams, setTeams] = useState<Array<{ node_id: string; name: string }>>([]);
@@ -101,6 +102,7 @@ export default function TokenManagementPage() {
   const loadTokens = async () => {
     setIsLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/admin/orgs/${orgId}/tokens`);
 
@@ -113,7 +115,7 @@ export default function TokenManagementPage() {
         } catch {
           /* keep statusText */
         }
-        throw new Error(`Failed to load tokens: ${detail}`);
+        throw new Error(detail);
       }
 
       const data = await res.json();
@@ -133,7 +135,7 @@ export default function TokenManagementPage() {
       };
       setHealth(healthStats);
     } catch (e: any) {
-      setError(e?.message || String(e));
+      setLoadError(e?.message || String(e));
     } finally {
       setIsLoading(false);
     }
@@ -246,111 +248,91 @@ export default function TokenManagementPage() {
   const getStatusBadge = (status: TokenStatus) => {
     switch (status) {
       case 'active':
-        return <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded-full"><CheckCircle className="w-3 h-3" /> Active</span>;
+        return <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded-full"><CheckCircle className="w-3 h-3" /> Active</span>;
       case 'expiring':
-        return <span className="inline-flex items-center gap-1 text-xs font-medium text-yellow-700 bg-yellow-50 dark:bg-yellow-900/20 px-2 py-0.5 rounded-full"><Clock className="w-3 h-3" /> Expiring</span>;
+        return <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 rounded-full"><Clock className="w-3 h-3" /> Expiring</span>;
       case 'unused':
-        return <span className="inline-flex items-center gap-1 text-xs font-medium text-stone-700 bg-stone-50 dark:bg-stone-800/20 px-2 py-0.5 rounded-full"><AlertCircle className="w-3 h-3" /> Unused</span>;
+        return <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded-full"><AlertCircle className="w-3 h-3" /> Unused</span>;
       case 'revoked':
-        return <span className="inline-flex items-center gap-1 text-xs font-medium text-clay-dark bg-clay-light/10 dark:bg-clay/20 px-2 py-0.5 rounded-full"><XCircle className="w-3 h-3" /> Revoked</span>;
+        return <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/20 px-2 py-0.5 rounded-full"><XCircle className="w-3 h-3" /> Revoked</span>;
     }
   };
 
+  const inputClass =
+    'w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500';
+  const checkboxClass = 'rounded border-slate-300 accent-emerald-600';
+  const thClass = 'px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap';
+  const detailRowClass = 'flex justify-between gap-4';
+  const detailLabelClass = 'text-slate-600 dark:text-slate-400';
+
   return (
     <RequireRole role="admin" fallbackHref="/">
-      <div className="p-8 max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <KeyRound className="w-7 h-7 text-stone-500" />
-            <div>
-              <h1 className="text-2xl font-semibold text-stone-900 dark:text-white">Token Management</h1>
-              <p className="text-sm text-stone-500">Manage authentication tokens across all teams</p>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              setIssueModalOpen(true);
-              setIssueStep(1);
-              setIssueTeamId('');
-              setIssueExpiryDays(90);
-              setIssuedTokenSecret(null);
-              setTokenSavedConfirmed(false);
-            }}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-forest text-white rounded-lg hover:bg-forest-dark"
-          >
-            <Plus className="w-4 h-4" /> Issue Token
-          </button>
-        </div>
-
+      <TeamPageShell
+        header={
+          <PageHeader
+            eyebrow="Organization"
+            title="Token Management"
+            subtitle="Manage authentication tokens across all teams"
+            actions={
+              <Button
+                variant="soft"
+                onClick={() => {
+                  setIssueModalOpen(true);
+                  setIssueStep(1);
+                  setIssueTeamId('');
+                  setIssueExpiryDays(90);
+                  setIssuedTokenSecret(null);
+                  setTokenSavedConfirmed(false);
+                }}
+              >
+                <Plus className="w-4 h-4" /> Issue Token
+              </Button>
+            }
+          />
+        }
+      >
         {!orgId && (
-          <div className="text-sm text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-100 dark:border-yellow-900/40 rounded-lg p-3">
+          <div className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/40 rounded-xl p-3">
             Loading organization information...
           </div>
         )}
 
-        {error && (
-          <div className="text-sm text-clay bg-clay-light/10 dark:bg-clay/20 border border-red-100 dark:border-red-900/40 rounded-lg p-3">
-            {error}
+        {(error || (loadError && tokens.length > 0)) && (
+          <div role="alert" className="text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500/40 rounded-xl p-3">
+            {error || `Refresh failed: ${loadError}`}
           </div>
         )}
 
-        {/* Token Health Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-green-600 mb-2">
-              <CheckCircle className="w-5 h-5" />
-              <span className="text-sm font-medium">Active Tokens</span>
-            </div>
-            <div className="text-3xl font-bold text-stone-900 dark:text-white">{health.active}</div>
-          </div>
-
-          <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-yellow-600 mb-2">
-              <Clock className="w-5 h-5" />
-              <span className="text-sm font-medium">Expiring Soon</span>
-            </div>
-            <div className="text-3xl font-bold text-stone-900 dark:text-white">{health.expiring}</div>
-            <p className="text-xs text-stone-500 mt-1">&lt; 7 days</p>
-          </div>
-
-          <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-stone-600 mb-2">
-              <AlertCircle className="w-5 h-5" />
-              <span className="text-sm font-medium">Unused</span>
-            </div>
-            <div className="text-3xl font-bold text-stone-900 dark:text-white">{health.unused}</div>
-            <p className="text-xs text-stone-500 mt-1">Never used</p>
-          </div>
-
-          <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-5 shadow-sm">
-            <div className="flex items-center gap-2 text-clay mb-2">
-              <XCircle className="w-5 h-5" />
-              <span className="text-sm font-medium">Revoked</span>
-            </div>
-            <div className="text-3xl font-bold text-stone-900 dark:text-white">{health.revoked}</div>
-          </div>
+        {/* Token Health Overview: hidden when the load failed so zeros don't pose as real counts */}
+        {!(loadError && tokens.length === 0) && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatCard label="Active tokens" value={health.active} icon={CheckCircle} />
+          <StatCard label="Expiring soon" value={health.expiring} icon={Clock} tone={health.expiring > 0 ? 'warning' : undefined} hint="< 7 days" />
+          <StatCard label="Unused" value={health.unused} icon={AlertCircle} hint="Never used" />
+          <StatCard label="Revoked" value={health.revoked} icon={XCircle} tone={health.revoked > 0 ? 'danger' : undefined} />
         </div>
+        )}
 
         {/* Filters */}
-        <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-4 shadow-sm">
+        <Panel className="p-4">
           <div className="flex flex-col md:flex-row gap-3">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+            <div className="flex-1 min-w-0 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
                 placeholder="Search by token ID or team name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 focus:outline-none focus:ring-2 focus:ring-forest"
+                className={`${inputClass} pl-10`}
               />
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
             <select
               value={teamFilter}
               onChange={(e) => setTeamFilter(e.target.value)}
-              className="px-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 focus:outline-none focus:ring-2 focus:ring-forest"
+              className={`${inputClass} !w-auto max-w-full`}
+              aria-label="Filter by team"
             >
               <option value="all">All Teams</option>
               {teams.map((team) => (
@@ -361,7 +343,8 @@ export default function TokenManagementPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as TokenStatus | 'all')}
-              className="px-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-stone-50 dark:bg-stone-900 focus:outline-none focus:ring-2 focus:ring-forest"
+              className={`${inputClass} !w-auto`}
+              aria-label="Filter by status"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active</option>
@@ -370,44 +353,99 @@ export default function TokenManagementPage() {
               <option value="revoked">Revoked</option>
             </select>
 
-            <button
-              onClick={loadTokens}
-              disabled={isLoading}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-50"
-            >
+            <Button onClick={loadTokens} disabled={isLoading} className="justify-center">
               <RefreshCcw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
-            </button>
+            </Button>
+            </div>
           </div>
-        </div>
+        </Panel>
 
         {/* Bulk Actions */}
         {selectedTokens.size > 0 && (
-          <div className="bg-forest-light/10 dark:bg-forest/20 border border-forest-light dark:border-forest/40 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium text-forest-dark dark:text-forest-light">
+          <Panel className="p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
                 {selectedTokens.size} token{selectedTokens.size > 1 ? 's' : ''} selected
               </span>
-              <div className="flex gap-2">
-                <button className="px-3 py-1.5 text-sm font-medium text-clay-dark bg-clay-light/15 dark:bg-clay/20 rounded-lg hover:bg-clay-light/20">
+              <div className="flex flex-wrap gap-2">
+                <Button className="text-rose-600 dark:text-rose-400">
                   Revoke Selected
-                </button>
-                <button className="px-3 py-1.5 text-sm font-medium text-stone-700 bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200">
+                </Button>
+                <Button>
                   Export to CSV
-                </button>
+                </Button>
               </div>
             </div>
-          </div>
+          </Panel>
         )}
 
         {/* Token List Table */}
-        <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-sm overflow-hidden">
+        {isLoading && tokens.length === 0 ? (
+          <div className="space-y-2">
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+            <Skeleton className="h-12 w-full rounded-xl" />
+          </div>
+        ) : loadError && tokens.length === 0 ? (
+          <ErrorState title="Couldn't load tokens" message={loadError} onRetry={loadTokens} />
+        ) : filteredTokens.length === 0 ? (
+          <EmptyState
+            title="No tokens found"
+            description={statusFilter !== 'all' || teamFilter !== 'all' || searchQuery ? 'Try adjusting your filters.' : 'Issue your first token to get started.'}
+          />
+        ) : (
+        <>
+        <ul className="md:hidden space-y-3">
+          {filteredTokens.map((token) => (
+            <li key={token.token_id}>
+              <Panel className="p-4">
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select token ${token.token_id}`}
+                    checked={selectedTokens.has(token.token_id)}
+                    onChange={(e) => {
+                      const newSelected = new Set(selectedTokens);
+                      if (e.target.checked) newSelected.add(token.token_id);
+                      else newSelected.delete(token.token_id);
+                      setSelectedTokens(newSelected);
+                    }}
+                    className={`${checkboxClass} mt-1`}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <button
+                      onClick={() => {
+                        setSelectedToken(token);
+                        setTokenDetailsModalOpen(true);
+                      }}
+                      title={token.token_id}
+                      className="block max-w-full truncate font-mono text-sm text-emerald-600 dark:text-emerald-300 hover:underline"
+                    >
+                      {token.token_id}
+                    </button>
+                    <div className="mt-1 text-sm text-slate-900 dark:text-slate-100 truncate">{token.team_name || token.team_node_id}</div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      {getStatusBadge(token.status)}
+                      <span>Expires {token.expires_at ? formatDate(token.expires_at) : 'never'}</span>
+                    </div>
+                  </div>
+                  <button aria-label="Token actions" className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
+                    <MoreVertical className="w-4 h-4 text-slate-500" />
+                  </button>
+                </div>
+              </Panel>
+            </li>
+          ))}
+        </ul>
+        <Panel className="hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-stone-50 dark:bg-stone-700 border-b border-stone-200 dark:border-stone-600">
+              <thead className="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-600">
                 <tr>
                   <th className="w-10 px-4 py-3">
                     <input
                       type="checkbox"
+                      aria-label="Select all tokens"
                       checked={selectedTokens.size === filteredTokens.length && filteredTokens.length > 0}
                       onChange={(e) => {
                         if (e.target.checked) {
@@ -416,31 +454,25 @@ export default function TokenManagementPage() {
                           setSelectedTokens(new Set());
                         }
                       }}
-                      className="rounded border-stone-300 text-forest focus:ring-forest"
+                      className={checkboxClass}
                     />
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Token ID</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Team</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Issued</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Expires</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Last Used</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Actions</th>
+                  <th className={thClass}>Token ID</th>
+                  <th className={thClass}>Team</th>
+                  <th className={thClass}>Issued</th>
+                  <th className={thClass}>Expires</th>
+                  <th className={thClass}>Last Used</th>
+                  <th className={thClass}>Status</th>
+                  <th className={thClass}>Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-200 dark:divide-stone-700">
-                {filteredTokens.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="px-4 py-12 text-center text-sm text-stone-500">
-                      No tokens found. {statusFilter !== 'all' || teamFilter !== 'all' || searchQuery ? 'Try adjusting your filters.' : 'Issue your first token to get started.'}
-                    </td>
-                  </tr>
-                ) : (
-                  filteredTokens.map((token) => (
-                    <tr key={token.token_id} className="hover:bg-stone-50 dark:hover:bg-stone-800/50">
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                {filteredTokens.map((token) => (
+                    <tr key={token.token_id} className={listRowHoverClass}>
                       <td className="px-4 py-3">
                         <input
                           type="checkbox"
+                          aria-label={`Select token ${token.token_id}`}
                           checked={selectedTokens.has(token.token_id)}
                           onChange={(e) => {
                             const newSelected = new Set(selectedTokens);
@@ -451,7 +483,7 @@ export default function TokenManagementPage() {
                             }
                             setSelectedTokens(newSelected);
                           }}
-                          className="rounded border-stone-300 text-forest focus:ring-forest"
+                          className={checkboxClass}
                         />
                       </td>
                       <td className="px-4 py-3">
@@ -460,48 +492,49 @@ export default function TokenManagementPage() {
                             setSelectedToken(token);
                             setTokenDetailsModalOpen(true);
                           }}
-                          className="font-mono text-sm text-forest hover:text-forest-dark hover:underline"
+                          className="font-mono text-sm text-emerald-600 dark:text-emerald-300 hover:underline whitespace-nowrap"
                         >
                           {token.token_id}
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-sm text-stone-900 dark:text-stone-100">{token.team_name || token.team_node_id}</td>
-                      <td className="px-4 py-3 text-sm text-stone-500">{formatDate(token.issued_at)}</td>
-                      <td className="px-4 py-3 text-sm text-stone-500">{token.expires_at ? formatDate(token.expires_at) : 'Never'}</td>
-                      <td className="px-4 py-3 text-sm text-stone-500">{formatRelativeTime(token.last_used_at)}</td>
-                      <td className="px-4 py-3">{getStatusBadge(token.status)}</td>
+                      <td className="px-4 py-3 text-sm text-slate-900 dark:text-slate-100 whitespace-nowrap">{token.team_name || token.team_node_id}</td>
+                      <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">{formatDate(token.issued_at)}</td>
+                      <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">{token.expires_at ? formatDate(token.expires_at) : 'Never'}</td>
+                      <td className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400 whitespace-nowrap">{formatRelativeTime(token.last_used_at)}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">{getStatusBadge(token.status)}</td>
                       <td className="px-4 py-3">
-                        <button className="p-1 hover:bg-stone-100 dark:hover:bg-stone-700 rounded">
-                          <MoreVertical className="w-4 h-4 text-stone-500" />
+                        <button aria-label="Token actions" className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
+                          <MoreVertical className="w-4 h-4 text-slate-500" />
                         </button>
                       </td>
                     </tr>
-                  ))
-                )}
+                  ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Panel>
+        </>
+        )}
 
         {/* Issue Token Modal */}
         {issueModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setIssueModalOpen(false)}>
-            <div className="bg-white dark:bg-stone-800 rounded-xl shadow-xl max-w-md w-full mx-4" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between p-6 border-b border-stone-200 dark:border-stone-700">
-                <h2 className="text-lg font-semibold text-stone-900 dark:text-white">Issue New Token</h2>
-                <button onClick={() => setIssueModalOpen(false)} className="text-stone-400 hover:text-stone-600">✕</button>
+            <div role="dialog" aria-modal="true" aria-label="Issue New Token" className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Issue New Token</h2>
+                <button aria-label="Close" onClick={() => setIssueModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
               </div>
 
               <div className="p-6 space-y-4">
                 {issueStep === 1 && (
                   <>
-                    <div className="text-sm text-stone-600 dark:text-stone-400 mb-4">Step 1 of 3: Select Team</div>
+                    <div className="text-sm text-slate-600 dark:text-slate-400 mb-4">Step 1 of 3: Select Team</div>
                     <div>
-                      <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-2">Team</label>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Team</label>
                       <select
                         value={issueTeamId}
                         onChange={(e) => setIssueTeamId(e.target.value)}
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 focus:outline-none focus:ring-2 focus:ring-forest"
+                        className={inputClass}
                       >
                         <option value="">Select team...</option>
                         {teams.map((team) => (
@@ -514,25 +547,25 @@ export default function TokenManagementPage() {
 
                 {issueStep === 2 && (
                   <>
-                    <div className="text-sm text-stone-600 dark:text-stone-400 mb-4">Step 2 of 3: Set Expiration</div>
+                    <div className="text-sm text-slate-600 dark:text-slate-400 mb-4">Step 2 of 3: Set Expiration</div>
                     <div className="space-y-2">
-                      <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-3">Token expiration:</label>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">Token expiration:</label>
                       {[30, 60, 90, 180, 365, null].map((days) => (
-                        <label key={days || 'never'} className="flex items-center gap-3 p-3 border border-stone-200 dark:border-stone-600 rounded-lg hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer">
+                        <label key={days || 'never'} className="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer">
                           <input
                             type="radio"
                             checked={issueExpiryDays === days}
                             onChange={() => setIssueExpiryDays(days as number)}
-                            className="text-forest focus:ring-forest"
+                            className="accent-emerald-600"
                           />
-                          <span className="text-sm text-stone-900 dark:text-stone-100">
+                          <span className="text-sm text-slate-900 dark:text-slate-100">
                             {days ? `${days} days${days === 90 ? ' (recommended)' : ''}` : 'Never expire (not recommended)'}
                           </span>
                         </label>
                       ))}
                     </div>
                     {issueExpiryDays && (
-                      <p className="text-xs text-stone-500 mt-2">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
                         Expires on: {new Date(Date.now() + issueExpiryDays * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                       </p>
                     )}
@@ -541,8 +574,8 @@ export default function TokenManagementPage() {
 
                 {issueStep === 3 && !issuedTokenSecret && (
                   <>
-                    <div className="text-sm text-stone-600 dark:text-stone-400 mb-4">Step 3 of 3: Review</div>
-                    <div className="bg-stone-50 dark:bg-stone-700 rounded-lg p-4 space-y-2">
+                    <div className="text-sm text-slate-600 dark:text-slate-400 mb-4">Step 3 of 3: Review</div>
+                    <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-4 space-y-2 text-slate-900 dark:text-slate-100">
                       <div className="text-sm"><span className="font-medium">Team:</span> {teams.find(t => t.node_id === issueTeamId)?.name || issueTeamId}</div>
                       <div className="text-sm"><span className="font-medium">Expires:</span> {issueExpiryDays ? `${issueExpiryDays} days` : 'Never'}</div>
                     </div>
@@ -551,9 +584,9 @@ export default function TokenManagementPage() {
 
                 {issuedTokenSecret && (
                   <>
-                    <div className="text-sm text-stone-600 dark:text-stone-400 mb-4">Step 3 of 3: Copy Token</div>
-                    <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-900/40 rounded-lg p-4">
-                      <div className="flex items-start gap-2 text-yellow-900 dark:text-yellow-100 text-sm mb-3">
+                    <div className="text-sm text-slate-600 dark:text-slate-400 mb-4">Step 3 of 3: Copy Token</div>
+                    <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/40 rounded-lg p-4">
+                      <div className="flex items-start gap-2 text-amber-900 dark:text-amber-100 text-sm mb-3">
                         <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
                         <div>
                           <strong>This token will only be shown once!</strong><br />
@@ -561,15 +594,12 @@ export default function TokenManagementPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <code className="flex-1 bg-white dark:bg-stone-800 border border-yellow-200 dark:border-yellow-900/50 rounded p-3 text-xs font-mono break-all">
+                        <code className="flex-1 min-w-0 bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-500/40 rounded p-3 text-xs font-mono break-all text-slate-900 dark:text-slate-100">
                           {issuedTokenSecret}
                         </code>
-                        <button
-                          onClick={() => navigator.clipboard.writeText(issuedTokenSecret)}
-                          className="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-white dark:bg-stone-800 border border-yellow-200 dark:border-yellow-900/50 rounded-lg hover:bg-yellow-50"
-                        >
+                        <Button aria-label="Copy token" onClick={() => navigator.clipboard.writeText(issuedTokenSecret)}>
                           <Copy className="w-4 h-4" />
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     <label className="flex items-center gap-2 mt-4">
@@ -577,39 +607,36 @@ export default function TokenManagementPage() {
                         type="checkbox"
                         checked={tokenSavedConfirmed}
                         onChange={(e) => setTokenSavedConfirmed(e.target.checked)}
-                        className="rounded border-stone-300 text-forest focus:ring-forest"
+                        className={checkboxClass}
                       />
-                      <span className="text-sm text-stone-700 dark:text-stone-300">I have saved this token securely</span>
+                      <span className="text-sm text-slate-700 dark:text-slate-300">I have saved this token securely</span>
                     </label>
                   </>
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 p-6 border-t border-stone-200 dark:border-stone-700">
+              <div className="flex justify-end gap-2 p-6 border-t border-slate-200 dark:border-slate-700">
                 {issueStep > 1 && !issuedTokenSecret && (
-                  <button
-                    onClick={() => setIssueStep(issueStep - 1)}
-                    className="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200"
-                  >
+                  <Button onClick={() => setIssueStep(issueStep - 1)}>
                     ← Back
-                  </button>
+                  </Button>
                 )}
                 {!issuedTokenSecret ? (
-                  <button
+                  <Button
+                    variant="soft"
                     onClick={handleIssueToken}
                     disabled={issueStep === 1 && !issueTeamId}
-                    className="px-4 py-2 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-dark disabled:opacity-50"
                   >
                     {issueStep === 3 ? 'Issue Token' : 'Next →'}
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
+                    variant="soft"
                     onClick={() => setIssueModalOpen(false)}
                     disabled={!tokenSavedConfirmed}
-                    className="px-4 py-2 text-sm font-medium text-white bg-forest rounded-lg hover:bg-forest-dark disabled:opacity-50"
                   >
                     Done
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -619,52 +646,52 @@ export default function TokenManagementPage() {
         {/* Token Details Modal */}
         {tokenDetailsModalOpen && selectedToken && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setTokenDetailsModalOpen(false)}>
-            <div className="bg-white dark:bg-stone-800 rounded-xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between p-6 border-b border-stone-200 dark:border-stone-700">
-                <h2 className="text-lg font-semibold text-stone-900 dark:text-white">Token Details: {selectedToken.token_id}</h2>
-                <button onClick={() => setTokenDetailsModalOpen(false)} className="text-stone-400 hover:text-stone-600">✕</button>
+            <div role="dialog" aria-modal="true" aria-label="Token Details" className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between gap-4 p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white break-all">Token Details: {selectedToken.token_id}</h2>
+                <button aria-label="Close" onClick={() => setTokenDetailsModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">✕</button>
               </div>
 
               <div className="p-6 space-y-6">
                 <div>
-                  <h3 className="text-sm font-semibold text-stone-900 dark:text-white mb-3">📋 Basic Information</h3>
-                  <div className="bg-stone-50 dark:bg-stone-700 rounded-lg p-4 space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Token ID:</span><span className="font-mono">{selectedToken.token_id}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Team:</span><span>{selectedToken.team_name || selectedToken.team_node_id}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Issued By:</span><span>{selectedToken.issued_by}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Issued Date:</span><span>{formatDate(selectedToken.issued_at)}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Expires Date:</span><span>{selectedToken.expires_at ? formatDate(selectedToken.expires_at) : 'Never'}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Status:</span><span>{getStatusBadge(selectedToken.status)}</span></div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Basic Information</h3>
+                  <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-4 space-y-2 text-sm text-slate-900 dark:text-slate-100">
+                    <div className={detailRowClass}><span className={detailLabelClass}>Token ID:</span><span className="font-mono break-all text-right">{selectedToken.token_id}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>Team:</span><span>{selectedToken.team_name || selectedToken.team_node_id}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>Issued By:</span><span>{selectedToken.issued_by}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>Issued Date:</span><span>{formatDate(selectedToken.issued_at)}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>Expires Date:</span><span>{selectedToken.expires_at ? formatDate(selectedToken.expires_at) : 'Never'}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>Status:</span><span>{getStatusBadge(selectedToken.status)}</span></div>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-semibold text-stone-900 dark:text-white mb-3">📊 Usage Statistics</h3>
-                  <div className="bg-stone-50 dark:bg-stone-700 rounded-lg p-4 space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Total Requests:</span><span className="font-semibold">{selectedToken.total_requests?.toLocaleString() || 0}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">Last Used:</span><span>{formatRelativeTime(selectedToken.last_used_at)}</span></div>
-                    <div className="flex justify-between"><span className="text-stone-600 dark:text-stone-400">First Used:</span><span>{formatDate(selectedToken.issued_at)}</span></div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Usage Statistics</h3>
+                  <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-4 space-y-2 text-sm text-slate-900 dark:text-slate-100">
+                    <div className={detailRowClass}><span className={detailLabelClass}>Total Requests:</span><span className="font-semibold">{selectedToken.total_requests?.toLocaleString() || 0}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>Last Used:</span><span>{formatRelativeTime(selectedToken.last_used_at)}</span></div>
+                    <div className={detailRowClass}><span className={detailLabelClass}>First Used:</span><span>{formatDate(selectedToken.issued_at)}</span></div>
                   </div>
                 </div>
 
-                <div className="flex gap-2">
-                  <button className="px-4 py-2 text-sm font-medium text-stone-700 bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200">
+                <div className="flex flex-wrap gap-2">
+                  <Button>
                     View Full Audit Log
-                  </button>
+                  </Button>
                   {!selectedToken.revoked_at && (
                     <>
-                      <button className="px-4 py-2 text-sm font-medium text-forest bg-forest-light/15 dark:bg-forest/20 rounded-lg hover:bg-forest-light/20">
+                      <Button variant="soft">
                         Extend Expiry
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         onClick={() => {
                           setTokenDetailsModalOpen(false);
                           setRevokeModalOpen(true);
                         }}
-                        className="px-4 py-2 text-sm font-medium text-clay-dark bg-clay-light/15 dark:bg-clay/20 rounded-lg hover:bg-clay-light/20"
+                        className="text-rose-600 dark:text-rose-400"
                       >
                         Revoke Token
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>
@@ -672,7 +699,7 @@ export default function TokenManagementPage() {
             </div>
           </div>
         )}
-      </div>
+      </TeamPageShell>
     </RequireRole>
   );
 }

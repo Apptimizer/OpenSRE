@@ -22,6 +22,9 @@ import {
   User,
   Hash
 } from 'lucide-react';
+import { clsx } from 'clsx';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Panel, TeamPageShell, Button, Chip, EmptyState, ErrorState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 // Types
 interface AuditEvent {
@@ -52,22 +55,22 @@ interface TeamOption {
 
 // Source badge colors
 const sourceColors: Record<string, { bg: string; text: string; icon: any }> = {
-  token: { bg: 'bg-stone-100 dark:bg-stone-700', text: 'text-stone-700 dark:text-stone-300', icon: Key },
-  config: { bg: 'bg-stone-100 dark:bg-stone-700', text: 'text-stone-700 dark:text-stone-300', icon: Settings },
-  agent: { bg: 'bg-stone-100 dark:bg-stone-700', text: 'text-stone-700 dark:text-stone-300', icon: Bot },
+  token: { bg: 'bg-slate-100 dark:bg-slate-700', text: 'text-slate-600 dark:text-slate-300', icon: Key },
+  config: { bg: 'bg-slate-100 dark:bg-slate-700', text: 'text-slate-600 dark:text-slate-300', icon: Settings },
+  agent: { bg: 'bg-slate-100 dark:bg-slate-700', text: 'text-slate-600 dark:text-slate-300', icon: Bot },
 };
 
 // Event type icons
 const eventTypeIcons: Record<string, { icon: any; color: string }> = {
   issued: { icon: CheckCircle, color: 'text-green-500' },
-  revoked: { icon: XCircle, color: 'text-clay' },
-  expired: { icon: Clock, color: 'text-orange-500' },
-  permission_denied: { icon: AlertTriangle, color: 'text-clay' },
-  config_updated: { icon: Settings, color: 'text-forest' },
+  revoked: { icon: XCircle, color: 'text-rose-500' },
+  expired: { icon: Clock, color: 'text-amber-500' },
+  permission_denied: { icon: AlertTriangle, color: 'text-rose-500' },
+  config_updated: { icon: Settings, color: 'text-emerald-500' },
   agent_completed: { icon: CheckCircle, color: 'text-green-500' },
-  agent_failed: { icon: XCircle, color: 'text-clay' },
-  agent_timeout: { icon: Clock, color: 'text-orange-500' },
-  agent_running: { icon: Activity, color: 'text-forest' },
+  agent_failed: { icon: XCircle, color: 'text-rose-500' },
+  agent_timeout: { icon: Clock, color: 'text-amber-500' },
+  agent_running: { icon: Activity, color: 'text-emerald-500' },
 };
 
 export default function AuditPage() {
@@ -75,6 +78,7 @@ export default function AuditPage() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null);
   
   // Filters
@@ -138,25 +142,27 @@ export default function AuditPage() {
     params.set('limit', String(limit));
     params.set('offset', String(currentOffset));
     
+    setLoadError(null);
     try {
       const res = await apiFetch(`/api/admin/orgs/${orgId}/audit?${params}`);
-      if (res.ok) {
-        const data: AuditResponse = await res.json();
-        setEvents(data.events);
-        setTotal(data.total);
-        if (resetOffset) setOffset(0);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data: AuditResponse = await res.json();
+      setEvents(data.events);
+      setTotal(data.total);
+      if (resetOffset) setOffset(0);
     } catch (e) {
       console.error('Failed to load audit events', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
   }, [orgId, isAdmin, sources, selectedTeam, searchQuery, timeRange, limit, offset]);
 
   // Load on filter changes
+  // isAdmin/orgId included: identity loads after first render, and loadEvents bails until it does.
   useEffect(() => {
     loadEvents(true);
-  }, [sources, selectedTeam, searchQuery, timeRange, limit]);
+  }, [isAdmin, orgId, sources, selectedTeam, searchQuery, timeRange, limit]);
 
   // Load on pagination
   useEffect(() => {
@@ -216,74 +222,68 @@ export default function AuditPage() {
     return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  const field =
+    'h-10 px-3 text-sm rounded-xl bg-white text-slate-700 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] focus:outline-none';
+
+  const pageHeader = (
+    <PageHeader
+      eyebrow="Organization"
+      title="Audit Log"
+      subtitle="View all activity across tokens, configuration, and agent runs"
+      actions={
+        isAdmin ? (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Button onClick={() => loadEvents(true)} disabled={loading}>
+              <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Button variant="soft" onClick={exportCSV}>
+              <Download className="w-4 h-4" />
+              Export CSV
+            </Button>
+          </div>
+        ) : undefined
+      }
+    />
+  );
+
   if (!isAdmin) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-stone-500">Admin access required</p>
-      </div>
+      <TeamPageShell header={pageHeader}>
+        <EmptyState title="Admin access required" />
+      </TeamPageShell>
     );
   }
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold text-stone-900 dark:text-white flex items-center gap-3">
-            <Activity className="w-7 h-7 text-stone-500" />
-            Unified Audit Log
-          </h1>
-          <p className="text-sm text-stone-500 mt-1">
-            View all activity across tokens, configuration, and agent runs
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => loadEvents(true)}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors"
-          >
-            <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <button
-            onClick={exportCSV}
-            className="flex items-center gap-2 px-4 py-2 text-sm bg-stone-700 text-white rounded-lg hover:bg-stone-600 transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            Export CSV
-          </button>
-        </div>
-      </div>
-
+    <TeamPageShell header={pageHeader}>
       {/* Filters */}
-      <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-4 mb-6 shadow-sm">
-        <div className="flex flex-wrap items-center gap-4">
+      <Panel className="p-4 !overflow-visible">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Source filters */}
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-stone-400" />
-            <span className="text-sm text-stone-500 mr-2">Sources:</span>
+          <div className="relative w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2">
+            <Filter className="w-4 h-4 shrink-0 text-slate-400" />
+            <span className="text-sm text-slate-500 dark:text-slate-400 mr-1 max-md:sr-only">Sources:</span>
             {Object.entries(sourceColors).map(([source, style]) => (
-              <button
+              <Chip
                 key={source}
+                active={sources.includes(source)}
                 onClick={() => toggleSource(source)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-full transition-all ${
-                  sources.includes(source)
-                    ? `${style.bg} ${style.text} ring-2 ring-offset-2 ring-offset-white dark:ring-offset-stone-900 ${style.text.replace('text-', 'ring-')}`
-                    : 'bg-stone-100 dark:bg-stone-700 text-stone-500'
-                }`}
+                className="inline-flex items-center gap-1.5"
               >
                 <style.icon className="w-3 h-3" />
                 {source.charAt(0).toUpperCase() + source.slice(1)}
-              </button>
+              </Chip>
             ))}
+          </div>
           </div>
 
           {/* Team filter */}
           <select
             value={selectedTeam}
             onChange={(e) => setSelectedTeam(e.target.value)}
-            className="px-3 py-1.5 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300"
+            className={clsx(field, 'max-w-full')}
           >
             <option value="">All Teams</option>
             {teams.map(t => (
@@ -295,7 +295,7 @@ export default function AuditPage() {
           <select
             value={timeRange}
             onChange={(e) => setTimeRange(e.target.value)}
-            className="px-3 py-1.5 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300"
+            className={field}
           >
             <option value="1h">Last hour</option>
             <option value="24h">Last 24 hours</option>
@@ -305,46 +305,50 @@ export default function AuditPage() {
           </select>
 
           {/* Search */}
-          <div className="flex-1 relative min-w-[200px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <div className="flex-1 relative min-w-0 basis-[200px]">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="Search events..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-1.5 text-sm rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 text-stone-700 dark:text-stone-300 placeholder-stone-400"
+              className={clsx(field, 'w-full pl-9 pr-4 placeholder-slate-400')}
             />
           </div>
         </div>
-      </div>
+      </Panel>
 
       {/* Results count */}
-      <div className="text-sm text-stone-500 mb-4">
+      {!(loadError && events.length === 0) && (
+      <div className="text-sm text-slate-500 dark:text-slate-400 -mt-4">
         Showing {events.length} of {total} events
+        {loadError && events.length > 0 && (
+          <span role="alert" className="ml-3 text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</span>
+        )}
       </div>
+      )}
 
       {/* Event list */}
-      <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-center">
-            <RefreshCcw className="w-6 h-6 animate-spin mx-auto text-stone-400" />
-            <p className="text-stone-500 mt-2">Loading events...</p>
-          </div>
-        ) : events.length === 0 ? (
-          <div className="p-8 text-center">
-            <Activity className="w-8 h-8 mx-auto text-stone-300 mb-2" />
-            <p className="text-stone-500">No events found</p>
-            <p className="text-xs text-stone-400 mt-1">Try adjusting your filters</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-stone-100 dark:divide-stone-700">
+      {loading ? (
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-16 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+          <Skeleton className="h-16 w-full rounded-xl" />
+        </div>
+      ) : loadError && events.length === 0 ? (
+        <ErrorState title="Couldn't load the audit log" message={loadError} onRetry={() => loadEvents(true)} />
+      ) : events.length === 0 ? (
+        <EmptyState title="No events found" description="Try adjusting your filters" />
+      ) : (
+      <Panel>
+          <div className="divide-y divide-slate-100 dark:divide-slate-700">
             {events.map((event) => {
               const sourceStyle = sourceColors[event.source] || sourceColors.token;
-              const eventIcon = eventTypeIcons[event.event_type] || { icon: Activity, color: 'text-stone-400' };
+              const eventIcon = eventTypeIcons[event.event_type] || { icon: Activity, color: 'text-slate-400' };
               const isExpanded = expandedEvent === event.id;
 
               return (
-                <div key={event.id} className="hover:bg-stone-50 dark:hover:bg-stone-800/50 transition-colors">
+                <div key={event.id} className={listRowHoverClass}>
                   <button
                     onClick={() => setExpandedEvent(isExpanded ? null : event.id)}
                     className="w-full flex items-start gap-4 p-4 text-left"
@@ -358,26 +362,26 @@ export default function AuditPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         {/* Source badge */}
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full ${sourceStyle.bg} ${sourceStyle.text}`}>
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full ${sourceStyle.bg} ${sourceStyle.text}`}>
                           <sourceStyle.icon className="w-3 h-3" />
                           {event.source}
                         </span>
-                        
+
                         {/* Summary */}
-                        <span className="font-medium text-stone-900 dark:text-white text-sm">
+                        <span className="font-semibold text-slate-700 dark:text-white text-sm break-words min-w-0">
                           {event.summary}
                         </span>
                       </div>
 
                       {/* Metadata row */}
-                      <div className="flex items-center gap-4 mt-1 text-xs text-stone-500">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-500 dark:text-slate-400">
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           {formatTime(event.timestamp)}
                         </span>
                         {event.actor && (
-                          <span className="flex items-center gap-1">
-                            <User className="w-3 h-3" />
+                          <span className="flex items-center gap-1 min-w-0 break-all">
+                            <User className="w-3 h-3 shrink-0" />
                             {event.actor}
                           </span>
                         )}
@@ -388,7 +392,7 @@ export default function AuditPage() {
                           </span>
                         )}
                         {event.correlation_id && (
-                          <span className="font-mono text-xs text-stone-400 bg-stone-100 dark:bg-stone-700 px-1.5 py-0.5 rounded">
+                          <span className="font-mono text-xs text-slate-500 bg-slate-100 dark:bg-slate-700 dark:text-slate-400 px-1.5 py-0.5 rounded">
                             {event.correlation_id.substring(0, 8)}...
                           </span>
                         )}
@@ -398,25 +402,25 @@ export default function AuditPage() {
                     {/* Expand button */}
                     <div className="flex-shrink-0">
                       {isExpanded ? (
-                        <ChevronDown className="w-4 h-4 text-stone-400" />
+                        <ChevronDown className="w-4 h-4 text-slate-400" />
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-stone-400" />
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
                       )}
                     </div>
                   </button>
 
                   {/* Expanded details */}
                   {isExpanded && (
-                    <div className="px-4 pb-4 ml-9">
-                      <div className="bg-stone-50 dark:bg-stone-700 rounded-lg p-4">
-                        <h4 className="text-xs font-medium text-stone-500 uppercase tracking-wide mb-2">Event Details</h4>
-                        <pre className="text-xs text-stone-700 dark:text-stone-300 overflow-x-auto whitespace-pre-wrap">
+                    <div className="px-4 pb-4 sm:ml-9">
+                      <div className="bg-slate-50 dark:bg-slate-700 rounded-xl p-4">
+                        <h4 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">Event Details</h4>
+                        <pre className="text-xs text-slate-700 dark:text-slate-300 overflow-x-auto whitespace-pre-wrap break-all">
                           {JSON.stringify(event.details, null, 2)}
                         </pre>
                         {event.correlation_id && (
-                          <div className="mt-3 pt-3 border-t border-stone-200 dark:border-stone-600">
-                            <span className="text-xs text-stone-500">Correlation ID: </span>
-                            <code className="text-xs font-mono text-stone-700 dark:text-stone-300">{event.correlation_id}</code>
+                          <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-600">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">Correlation ID: </span>
+                            <code className="text-xs font-mono text-slate-700 dark:text-slate-300 break-all">{event.correlation_id}</code>
                           </div>
                         )}
                       </div>
@@ -426,32 +430,29 @@ export default function AuditPage() {
               );
             })}
           </div>
-        )}
 
         {/* Pagination */}
         {total > limit && (
-          <div className="flex items-center justify-between p-4 border-t border-stone-100 dark:border-stone-700 bg-stone-50 dark:bg-stone-700/50">
-            <button
+          <div className="flex items-center justify-between gap-3 p-4 border-t border-slate-100 dark:border-slate-700">
+            <Button
               onClick={() => setOffset(Math.max(0, offset - limit))}
               disabled={offset === 0}
-              className="px-4 py-2 text-sm rounded-lg bg-white dark:bg-stone-700 border border-stone-200 dark:border-stone-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-stone-100 dark:hover:bg-stone-700"
             >
               Previous
-            </button>
-            <span className="text-sm text-stone-500">
+            </Button>
+            <span className="text-sm text-slate-500 dark:text-slate-400">
               Page {Math.floor(offset / limit) + 1} of {Math.ceil(total / limit)}
             </span>
-            <button
+            <Button
               onClick={() => setOffset(offset + limit)}
               disabled={offset + limit >= total}
-              className="px-4 py-2 text-sm rounded-lg bg-white dark:bg-stone-700 border border-stone-200 dark:border-stone-600 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-stone-100 dark:hover:bg-stone-700"
             >
               Next
-            </button>
+            </Button>
           </div>
         )}
-      </div>
-    </div>
+      </Panel>
+      )}
+    </TeamPageShell>
   );
 }
-

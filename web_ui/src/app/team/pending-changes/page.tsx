@@ -17,7 +17,8 @@ import {
   Eye,
   Plug,
 } from 'lucide-react';
-import { PageHeader, Button, Chip, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Button, Chip, EmptyState, ErrorState, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
 
 interface Evidence {
   source_type: string;  // 'slack_thread', 'confluence_doc', 'agent_trace', etc.
@@ -117,6 +118,7 @@ export default function TeamPendingChangesPage() {
   const { identity } = useIdentity();
   const [changes, setChanges] = useState<PendingChange[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [processing, setProcessing] = useState<string | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -128,15 +130,16 @@ export default function TeamPendingChangesPage() {
     if (!teamId) return;
     setLoading(true);
     try {
+      setLoadError(null);
       const res = await apiFetch(`/api/team/pending-changes`);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setChanges(data);
-        }
+      if (!res.ok) throw await responseError(res);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setChanges(data);
       }
     } catch (e) {
       console.error('Failed to load pending changes', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -230,7 +233,7 @@ export default function TeamPendingChangesPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Proposed Changes"
+      eyebrow="Workspace"
       title="Proposed Changes"
       subtitle="Review and approve AI-proposed changes to your team's configuration."
       actions={
@@ -286,15 +289,28 @@ export default function TeamPendingChangesPage() {
         ))}
       </div>
 
+      {loadError && changes.length > 0 && (
+        <p role="alert" className="text-xs text-rose-600 dark:text-rose-400 flex-shrink-0">Couldn&apos;t refresh proposed changes: {loadError}</p>
+      )}
+
       {/* Changes List - Scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0">
-        {filteredChanges.length === 0 ? (
-          <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-12 text-center">
-            <GitPullRequest className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-            <p className="text-slate-500">
-              {filter === 'pending' ? 'No pending changes to review.' : 'No changes found.'}
-            </p>
-          </div>
+        {loadError && changes.length === 0 ? (
+          <ErrorState title="Couldn't load proposed changes" message={loadError} onRetry={loadChanges} />
+        ) : filteredChanges.length === 0 ? (
+          <EmptyState
+            title={filter === 'pending' ? 'No pending changes' : 'No changes found'}
+            description={
+              filter === 'pending'
+                ? 'Changes proposed by the AI pipeline or teammates will show up here for review.'
+                : 'Nothing matches this filter yet.'
+            }
+            action={
+              filter !== 'all' ? (
+                <Button variant="secondary" onClick={() => setFilter('all')}>Show all changes</Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="space-y-4 pb-4">
             {filteredChanges.map((change) => (

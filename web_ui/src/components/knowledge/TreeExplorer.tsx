@@ -35,6 +35,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
+import { ErrorState } from '@/components/ui-flow';
 import { HelpTip } from '@/components/onboarding/HelpTip';
 
 // Types matching API responses
@@ -727,15 +728,10 @@ export function TreeExplorer({ treeName = 'mega_ultra_v2' }: TreeExplorerProps) 
   }
 
   if (error) {
+    // shortcut: no Try again; the load lives inline in an effect. Reselecting the tree reloads it.
     return (
-      <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-800">
-        <div className="text-center max-w-md">
-          <div className="w-12 h-12 rounded-full bg-rose-100/60 dark:bg-rose-900/20 flex items-center justify-center mx-auto mb-3">
-            <X className="w-6 h-6 text-rose-600" />
-          </div>
-          <p className="text-rose-600 font-medium mb-2">Failed to load tree</p>
-          <p className="text-slate-500 text-sm">{error}</p>
-        </div>
+      <div className="h-full flex items-center justify-center p-6">
+        <ErrorState title="Couldn't load this tree" message={error} />
       </div>
     );
   }

@@ -46,7 +46,7 @@ export function TreeSelector({
 
   if (trees.length === 0) {
     return (
-      <div className="rounded-[1.5rem] border border-slate-200/70 bg-slate-50 dark:bg-slate-800 p-8 text-center">
+      <div className="rounded-[1.5rem] border border-slate-200/70 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-8 text-center">
         <p className="text-slate-500">No knowledge trees configured.</p>
         <p className="text-sm text-slate-400 mt-1">
           Ask your org admin to set up a knowledge tree for your team.

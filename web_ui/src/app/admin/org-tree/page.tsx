@@ -5,7 +5,9 @@ import { RequireRole } from '@/components/RequireRole';
 import { apiFetch } from '@/lib/apiClient';
 import { defaultOrgId } from '@/lib/defaultOrgId';
 import { useIdentity } from '@/lib/useIdentity';
-import { Network, RefreshCcw, Plus, X, ChevronRight, Settings, Key, Edit2 } from 'lucide-react';
+import { RefreshCcw, Plus, X, ChevronRight, Settings, Key, Edit2 } from 'lucide-react';
+import { responseError } from '@/lib/responseError';
+import { Button, EmptyState, ErrorState, PageHeader, Panel, Skeleton, TeamPageShell } from '@/components/ui-flow';
 
 // Types
 interface OrgNode {
@@ -44,7 +46,7 @@ function buildTree(nodes: OrgNode[]): OrgNode[] {
 // Node type colors
 const nodeColors = {
   org: { bg: 'bg-emerald-600', border: 'border-emerald-500', text: 'text-emerald-600' },
-  team: { bg: 'bg-blue-600', border: 'border-blue-500', text: 'text-forest' },
+  team: { bg: 'bg-slate-500', border: 'border-slate-300 dark:border-slate-500', text: 'text-slate-600' },
 };
 
 // Tree Node Component
@@ -65,7 +67,7 @@ function TreeNodeComponent({
     <div className="relative">
       {/* Vertical line from parent */}
       {level > 0 && (
-        <div className="absolute left-[-20px] top-0 w-[20px] h-[24px] border-l-2 border-b-2 border-stone-300 dark:border-stone-600 rounded-bl-lg" />
+        <div className="absolute left-[-20px] top-0 w-[20px] h-[24px] border-l-2 border-b-2 border-slate-300 dark:border-slate-600 rounded-bl-lg" />
       )}
       
       {/* Node */}
@@ -73,7 +75,7 @@ function TreeNodeComponent({
         {hasChildren && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="w-5 h-5 flex items-center justify-center text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-transform"
+            className="w-5 h-5 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-transform"
             style={{ transform: expanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
           >
             <ChevronRight className="w-4 h-4" />
@@ -83,10 +85,10 @@ function TreeNodeComponent({
         
         <button
           onClick={() => onSelect(node)}
-          className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 ${colors.border} bg-white dark:bg-stone-800 hover:shadow-md transition-all cursor-pointer`}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border ${colors.border} bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer min-w-0`}
         >
-          <span className={`w-2 h-2 rounded-full ${colors.bg}`} />
-          <span className="font-medium text-stone-900 dark:text-white text-sm">
+          <span className={`w-2 h-2 rounded-full shrink-0 ${colors.bg}`} />
+          <span className="font-medium text-slate-900 dark:text-white text-sm truncate">
             {node.name || node.node_id}
           </span>
           <span className={`text-xs px-2 py-0.5 rounded-full ${colors.bg} text-white`}>
@@ -97,7 +99,7 @@ function TreeNodeComponent({
 
       {/* Children */}
       {hasChildren && expanded && (
-        <div className="ml-8 pl-4 border-l-2 border-stone-200 dark:border-stone-700">
+        <div className="ml-4 sm:ml-8 pl-4 border-l-2 border-slate-200 dark:border-slate-700">
           {node.children!.map((child) => (
             <TreeNodeComponent 
               key={child.node_id} 
@@ -128,12 +130,12 @@ function Modal({
   
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative bg-white dark:bg-stone-800 rounded-xl shadow-2xl max-w-lg w-full mx-4 max-h-[90vh] overflow-auto">
-        <div className="flex items-center justify-between p-4 border-b border-stone-200 dark:border-stone-700">
-          <h3 className="font-semibold text-lg text-stone-900 dark:text-white">{title}</h3>
-          <button onClick={onClose} className="p-1 hover:bg-stone-100 dark:hover:bg-stone-800 rounded-lg">
-            <X className="w-5 h-5 text-stone-500" />
+      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-label={title} className="relative bg-white dark:bg-slate-800 rounded-2xl shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] max-w-lg w-full mx-4 max-h-[90vh] overflow-auto">
+        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-600">
+          <h3 className="font-semibold text-lg text-slate-900 dark:text-white">{title}</h3>
+          <button onClick={onClose} aria-label="Close" className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg">
+            <X className="w-5 h-5 text-slate-500" />
           </button>
         </div>
         <div className="p-4">{children}</div>
@@ -147,6 +149,7 @@ export default function OrgTreePage() {
   const [nodes, setNodes] = useState<OrgNode[]>([]);
   const [tree, setTree] = useState<OrgNode[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Selected node panel
@@ -183,14 +186,18 @@ export default function OrgTreePage() {
     if (!orgId) return; // Wait for identity to load
     setLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const res = await apiFetch(`/api/admin/orgs/${orgId}/nodes`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      if (!res.ok) throw await responseError(res);
       const data = await res.json();
       setNodes(data);
-      setTree(buildTree(data));
+      const built = buildTree(data);
+      setTree(built);
+      // Default to the root so the details panel is never empty.
+      setSelectedNode((prev) => prev ?? built[0] ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -372,63 +379,63 @@ export default function OrgTreePage() {
 
   return (
     <RequireRole role="admin" fallbackHref="/">
-      <div className="p-8 max-w-6xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Network className="w-7 h-7 text-stone-500" />
-            <div>
-              <h1 className="text-2xl font-semibold text-stone-900 dark:text-white">Organization Tree</h1>
-              <p className="text-sm text-stone-500">Manage teams and hierarchy for <span className="font-mono">{orgId}</span></p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => { setNewNodeParent(''); setAddNodeOpen(true); }}
-              className="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-forest text-white rounded-lg hover:bg-forest-dark"
-            >
-              <Plus className="w-4 h-4" /> Add Node
-            </button>
-          <button
-              onClick={loadNodes}
-            disabled={loading}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700 disabled:opacity-70"
-          >
-              <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-          </div>
-        </div>
-
-        {error && (
-          <div className="text-sm text-clay bg-clay-light/10 dark:bg-clay/20 border border-red-100 dark:border-red-900/40 rounded-lg p-3">
-            {error}
+      <TeamPageShell
+        header={
+          <PageHeader
+            eyebrow="Organization"
+            title="Org Tree"
+            subtitle={`Manage teams and hierarchy for ${orgId}`}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="soft" onClick={() => { setNewNodeParent(''); setAddNodeOpen(true); }}>
+                  <Plus className="w-4 h-4" /> Add Node
+                </Button>
+                <Button variant="secondary" onClick={loadNodes} disabled={loading}>
+                  <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+                </Button>
+              </div>
+            }
+          />
+        }
+      >
+        {(error || (loadError && tree.length > 0)) && (
+          <div role="alert" className="text-sm text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500 rounded-xl p-4 break-words">
+            {error || `Refresh failed: ${loadError}`}
           </div>
         )}
 
         {/* Legend */}
-        <div className="flex items-center gap-6 text-sm">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
           <div className="flex items-center gap-2">
             <span className="w-3 h-3 rounded-full bg-emerald-600" />
-            <span className="text-stone-600 dark:text-stone-400">Organization</span>
+            <span className="text-slate-600 dark:text-slate-400">Organization</span>
           </div>
           <div className="flex items-center gap-2">
             <span className="w-3 h-3 rounded-full bg-amber-500" />
-            <span className="text-stone-600 dark:text-stone-400">Unit (Group)</span>
+            <span className="text-slate-600 dark:text-slate-400">Unit (Group)</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-blue-600" />
-            <span className="text-stone-600 dark:text-stone-400">Team</span>
+            <span className="w-3 h-3 rounded-full bg-slate-500" />
+            <span className="text-slate-600 dark:text-slate-400">Team</span>
           </div>
         </div>
 
         {/* Main content - Tree + Details */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Tree */}
-          <div className="lg:col-span-2 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-6 shadow-sm">
+          <Panel className="lg:col-span-2 p-4 sm:p-6 overflow-x-auto">
             {tree.length === 0 ? (
-              <div className="text-center py-12 text-stone-500">
-                {loading ? 'Loading...' : 'No nodes found. Create your first node!'}
-              </div>
+              loading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-10 w-56 rounded-xl" />
+                  <Skeleton className="h-10 w-48 ml-8 rounded-xl" />
+                  <Skeleton className="h-10 w-48 ml-8 rounded-xl" />
+                </div>
+              ) : loadError ? (
+                <ErrorState title="Couldn't load the org tree" message={loadError} onRetry={loadNodes} />
+              ) : (
+                <EmptyState title="No nodes found" description="Create your first node!" />
+              )
             ) : (
               <div className="space-y-2">
                 {tree.map((root) => (
@@ -436,14 +443,14 @@ export default function OrgTreePage() {
                 ))}
               </div>
             )}
-          </div>
+          </Panel>
 
           {/* Details Panel */}
-          <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-6 shadow-sm">
+          <Panel className="p-4 sm:p-6">
             {selectedNode ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-lg text-stone-900 dark:text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold text-lg text-slate-900 dark:text-white break-all">
                     {selectedNode.name || selectedNode.node_id}
                   </h3>
                   <span className={`text-xs px-2 py-1 rounded-full ${nodeColors[selectedNode.node_type].bg} text-white`}>
@@ -452,88 +459,88 @@ export default function OrgTreePage() {
                 </div>
 
                 <div className="space-y-2 text-sm">
-                  <div className="flex justify-between py-2 border-b border-stone-100 dark:border-stone-700">
-                    <span className="text-stone-500">Node ID</span>
-                    <span className="font-mono text-stone-900 dark:text-white">{selectedNode.node_id}</span>
+                  <div className="flex justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-700">
+                    <span className="text-slate-500 dark:text-slate-400">Node ID</span>
+                    <span className="font-mono text-slate-900 dark:text-white break-all text-right">{selectedNode.node_id}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-stone-100 dark:border-stone-700">
-                    <span className="text-stone-500">Parent</span>
-                    <span className="font-mono text-stone-900 dark:text-white">{selectedNode.parent_id || '(root)'}</span>
+                  <div className="flex justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-700">
+                    <span className="text-slate-500 dark:text-slate-400">Parent</span>
+                    <span className="font-mono text-slate-900 dark:text-white break-all text-right">{selectedNode.parent_id || '(root)'}</span>
                   </div>
                   {selectedNode.created_at && (
-                    <div className="flex justify-between py-2 border-b border-stone-100 dark:border-stone-700">
-                      <span className="text-stone-500">Created</span>
-                      <span className="text-stone-900 dark:text-white">
+                    <div className="flex justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-700">
+                      <span className="text-slate-500 dark:text-slate-400">Created</span>
+                      <span className="text-slate-900 dark:text-white">
                         {new Date(selectedNode.created_at).toLocaleDateString()}
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-2">
-                  <button
+                <div className="grid grid-cols-2 gap-2 pt-2 [&>button]:justify-center">
+                  <Button
+                    variant="soft"
                     onClick={() => openAddNodeWithParent(selectedNode.node_id)}
-                    className="flex items-center justify-center gap-1 px-3 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark"
                   >
                     <Plus className="w-4 h-4" /> Add Child
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
                     onClick={openEditNode}
-                    className="flex items-center justify-center gap-1 px-3 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
                   >
                     <Edit2 className="w-4 h-4" /> Edit
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
                     onClick={() => { loadConfig(); setConfigOpen(true); }}
-                    className="flex items-center justify-center gap-1 px-3 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
                   >
                     <Settings className="w-4 h-4" /> Config
-                  </button>
+                  </Button>
                   {selectedNode.node_type === 'team' && (
-                    <button
+                    <Button
+                      variant="secondary"
                       onClick={() => { loadTokens(selectedNode.node_id); setTokensOpen(true); }}
-                      className="flex items-center justify-center gap-1 px-3 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
                     >
                       <Key className="w-4 h-4" /> Tokens
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="text-center py-12 text-stone-500">
+              <div className="text-center py-12 text-sm text-slate-500 dark:text-slate-400">
                 Click a node to see details
               </div>
             )}
-          </div>
+          </Panel>
         </div>
 
         {/* Add Node Modal */}
         <Modal isOpen={addNodeOpen} onClose={() => setAddNodeOpen(false)} title="Add New Node">
           <div className="space-y-4">
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Node ID</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Node ID</label>
               <input
                 value={newNodeId}
                 onChange={(e) => setNewNodeId(e.target.value)}
                 placeholder="e.g. platform-sre"
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
               />
             </div>
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Display Name</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Display Name</label>
               <input
                 value={newNodeName}
                 onChange={(e) => setNewNodeName(e.target.value)}
                 placeholder="e.g. Platform SRE Team"
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
               />
             </div>
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Parent Node</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Parent Node</label>
               <select
                 value={newNodeParent}
                 onChange={(e) => setNewNodeParent(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
               >
                 <option value="">(root — auto, or top-level)</option>
                 {nodes.map((n) => (
@@ -545,18 +552,18 @@ export default function OrgTreePage() {
             </div>
             {/* Node type is always 'team' (removed unit concept) */}
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => setAddNodeOpen(false)}
-                className="px-4 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="soft"
                 onClick={handleCreateNode}
-                className="px-4 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark"
               >
                 Create Node
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>
@@ -565,27 +572,27 @@ export default function OrgTreePage() {
         <Modal isOpen={editNodeOpen} onClose={() => setEditNodeOpen(false)} title="Edit Node">
           <div className="space-y-4">
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Node ID (read-only)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Node ID (read-only)</label>
               <input
                 value={selectedNode?.node_id || ''}
                 disabled
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-stone-100 dark:bg-stone-700 opacity-60"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] opacity-60"
               />
             </div>
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Display Name</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Display Name</label>
               <input
                 value={editNodeName}
                 onChange={(e) => setEditNodeName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
               />
             </div>
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Parent Node</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Parent Node</label>
               <select
                 value={editNodeParent}
                 onChange={(e) => setEditNodeParent(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
               >
                 <option value="">(root - no parent)</option>
                 {nodes.filter(n => n.node_id !== selectedNode?.node_id).map((n) => (
@@ -596,18 +603,18 @@ export default function OrgTreePage() {
               </select>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => setEditNodeOpen(false)}
-                className="px-4 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="soft"
                 onClick={handleSaveEdit}
-                className="px-4 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark"
               >
                 Save Changes
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>
@@ -616,33 +623,33 @@ export default function OrgTreePage() {
         <Modal isOpen={configOpen} onClose={() => setConfigOpen(false)} title={`Config: ${selectedNode?.node_id}`}>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Effective Config (inherited)</label>
-              <pre className="text-xs bg-stone-50 dark:bg-stone-900 p-3 rounded-lg overflow-auto max-h-40 border border-stone-200 dark:border-stone-700">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Effective Config (inherited)</label>
+              <pre className="text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 p-3 rounded-xl overflow-auto max-h-40 border border-slate-200 dark:border-slate-600">
                 {effectiveConfig ? JSON.stringify(effectiveConfig, null, 2) : 'Loading...'}
         </pre>
             </div>
             <div>
-              <label className="block text-sm text-stone-600 dark:text-stone-400 mb-1">Local Config (JSON)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Local Config (JSON)</label>
               <textarea
                 value={configPatch}
                 onChange={(e) => setConfigPatch(e.target.value)}
                 rows={6}
-                className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-700 font-mono text-xs"
+                className="w-full px-3 py-2 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-900 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] font-mono text-xs"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => setConfigOpen(false)}
-                className="px-4 py-2 text-sm bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
               >
                 Close
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="soft"
                 onClick={saveConfig}
-                className="px-4 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark"
               >
                 Save Config
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>
@@ -650,34 +657,36 @@ export default function OrgTreePage() {
         {/* Tokens Modal */}
         <Modal isOpen={tokensOpen} onClose={() => setTokensOpen(false)} title={`Tokens: ${selectedNode?.node_id}`}>
           <div className="space-y-4">
-            <button
+            <Button
+              variant="soft"
+              className="w-full justify-center"
               onClick={issueToken}
-              className="w-full px-4 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark"
             >
               Issue New Token
-            </button>
+            </Button>
             
             {tokens.length === 0 ? (
-              <div className="text-center py-6 text-stone-500 text-sm">
+              <div className="text-center py-6 text-slate-500 dark:text-slate-400 text-sm">
                 No tokens issued for this team
               </div>
             ) : (
               <div className="space-y-2">
                 {tokens.map((t) => (
-                  <div key={t.token_id} className="flex items-center justify-between p-3 bg-stone-50 dark:bg-stone-700 rounded-lg">
+                  <div key={t.token_id} className="flex items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-xl">
                     <div>
-                      <div className="font-mono text-xs text-stone-900 dark:text-white">{t.token_id}</div>
-                      <div className="text-xs text-stone-500">
+                      <div className="font-mono text-xs text-slate-900 dark:text-white break-all">{t.token_id}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
                         {t.revoked_at ? `Revoked: ${new Date(t.revoked_at).toLocaleDateString()}` : 'Active'}
                       </div>
                     </div>
                     {!t.revoked_at && (
-                      <button
+                      <Button
+                        variant="ghost"
                         onClick={() => revokeToken(t.token_id)}
-                        className="px-3 py-1 text-xs bg-red-600 text-white rounded-lg hover:bg-red-700"
+                        className="h-8 px-3 text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400"
                       >
                         Revoke
-                      </button>
+                      </Button>
                     )}
                   </div>
                 ))}
@@ -688,11 +697,11 @@ export default function OrgTreePage() {
 
         {/* Issued Token Modal */}
         <Modal isOpen={!!issuedToken} onClose={() => setIssuedToken(null)} title="Token Issued">
-          <p className="text-sm text-stone-600 dark:text-stone-400 mb-3">
+          <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
             Copy this token now — it won&apos;t be shown again.
           </p>
           <div className="relative">
-            <pre className="p-3 bg-stone-100 dark:bg-stone-800 rounded-lg text-xs font-mono break-all whitespace-pre-wrap select-all border border-stone-200 dark:border-stone-700">
+            <pre className="p-3 pr-16 bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-mono break-all whitespace-pre-wrap select-all border border-slate-200 dark:border-slate-600">
               {issuedToken}
             </pre>
             <button
@@ -701,21 +710,21 @@ export default function OrgTreePage() {
                   navigator.clipboard.writeText(issuedToken);
                 }
               }}
-              className="absolute top-2 right-2 px-2 py-1 text-xs bg-forest text-white rounded hover:bg-forest-dark"
+              className="absolute top-2 right-2 px-2 py-1 text-xs font-bold rounded-lg bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300"
             >
               Copy
             </button>
           </div>
           <div className="flex justify-end mt-4">
-            <button
+            <Button
+              variant="soft"
               onClick={() => setIssuedToken(null)}
-              className="px-4 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark"
             >
               Done
-            </button>
+            </Button>
           </div>
         </Modal>
-      </div>
+      </TeamPageShell>
     </RequireRole>
   );
 }

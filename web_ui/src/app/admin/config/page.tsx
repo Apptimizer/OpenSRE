@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import Link from 'next/link';
 import { useIdentity } from '@/lib/useIdentity';
-import { Eye, EyeOff, Check, X, AlertTriangle, Settings, Network, Code, Bot, Sparkles, ExternalLink, ArrowLeft, Home, LayoutTemplate, Plus, Trash2, ToggleLeft, ToggleRight, Server, Zap, Brain, Wrench, Users, Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { PageHeader, TeamPageShell, Chip, Skeleton, Panel, StatusDot, listRowHoverClass } from '@/components/ui-flow';
+import { Eye, EyeOff, Check, X, AlertTriangle, Settings, Network, Code, Bot, Sparkles, ExternalLink, LayoutTemplate, Plus, Trash2, ToggleLeft, ToggleRight, Server, Zap, Brain, Wrench, Users, Loader2, CheckCircle, XCircle } from 'lucide-react';
 
 interface AgentConfig {
   id: string;
@@ -157,33 +157,33 @@ function AgentNode({
         relative group transition-all duration-200
         ${isPrimary ? 'min-w-[100px] py-3 px-4' : 'min-w-[90px] py-2.5 px-3'}
         rounded-lg
-        bg-stone-800 border-2
-        ${isSelected ? 'border-forest shadow-md' : 'border-stone-700 hover:border-forest-light'}
+        bg-slate-50 dark:bg-slate-900 border-2
+        ${isSelected ? 'border-emerald-500 shadow-md' : 'border-slate-200 dark:border-slate-600 hover:border-emerald-400'}
         ${!agent.enabled ? 'opacity-50' : ''}
       `}
     >
       {/* Status indicator */}
       <div
-        className={`absolute -top-1.5 -right-1.5 w-3 h-3 rounded-full border-2 border-stone-900 ${
-          agent.enabled ? 'bg-green-500' : 'bg-stone-600'
+        className={`absolute -top-1.5 -right-1.5 w-3 h-3 rounded-full border-2 border-white dark:border-slate-800 ${
+          agent.enabled ? 'bg-green-500' : 'bg-slate-300 dark:bg-slate-600'
         }`}
       />
 
       {/* Entrance Agent badge */}
       {isEntranceAgent && (
-        <div className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-amber-500 border-2 border-stone-900 flex items-center justify-center">
+        <div className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-amber-500 border-2 border-white dark:border-slate-800 flex items-center justify-center">
           <Sparkles className="w-2 h-2 text-white" />
         </div>
       )}
 
       {/* Content */}
       <div className="flex flex-col items-center gap-1">
-        <Bot className={`${isPrimary ? 'w-5 h-5' : 'w-4 h-4'} text-stone-300`} />
-        <span className={`text-stone-200 font-medium text-center leading-tight ${isPrimary ? 'text-xs' : 'text-[11px]'}`}>
+        <Bot className={`${isPrimary ? 'w-5 h-5' : 'w-4 h-4'} text-slate-700 dark:text-slate-300`} />
+        <span className={`text-slate-800 dark:text-slate-200 font-medium text-center leading-tight ${isPrimary ? 'text-xs' : 'text-[11px]'}`}>
           {agent.name}
         </span>
         {hasSubAgents && (
-          <span className="text-[9px] text-stone-500">
+          <span className="text-[9px] text-slate-500">
             {subAgentCount} sub-agents
           </span>
         )}
@@ -191,12 +191,28 @@ function AgentNode({
 
       {/* Hover tooltip */}
       <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 translate-y-full opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20">
-        <div className="bg-stone-200 text-stone-800 text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-lg mt-1">
+        <div className="bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-800 text-[10px] px-2 py-1 rounded whitespace-nowrap shadow-lg mt-1">
           {agent.description || 'Click to configure'}
         </div>
       </div>
     </button>
   );
+}
+
+// Phone list order for the topology: depth-first from the roots so sub-agents sit under their parent.
+function topologyRows(g: { nodes: { id: string; level: number }[]; edges: { from: string; to: string }[] }) {
+  const kids = (id: string) => g.edges.filter(e => e.from === id).map(e => e.to);
+  const rows: { id: string; depth: number; subCount: number }[] = [];
+  const seen = new Set<string>();
+  const walk = (id: string, depth: number) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    rows.push({ id, depth, subCount: kids(id).length });
+    kids(id).forEach(k => walk(k, depth + 1));
+  };
+  g.nodes.filter(n => n.level === 0).forEach(n => walk(n.id, 0));
+  g.nodes.forEach(n => walk(n.id, 0));
+  return rows;
 }
 
 export default function AdminConfigPage() {
@@ -741,11 +757,13 @@ export default function AdminConfigPage() {
     const sortedLevels = Object.keys(levelGroups).map(Number).sort((a, b) => a - b);
     const nodes: { id: string; x: number; y: number; level: number }[] = [];
     const levelSpacingY = 140;
-    const centerX = 400;
+    const spacing = 150;
+    // Center on the widest level so no node lands at negative x (wide levels clipped off the left edge).
+    const widest = Math.max(...sortedLevels.map(l => levelGroups[l].length));
+    const centerX = Math.max(400, ((widest - 1) * spacing) / 2 + 80);
 
     sortedLevels.forEach((level, levelIndex) => {
       const agentsInLevel = levelGroups[level];
-      const spacing = 150;
       const startX = centerX - ((agentsInLevel.length - 1) * spacing) / 2;
 
       agentsInLevel.forEach((id, i) => {
@@ -780,70 +798,62 @@ export default function AdminConfigPage() {
     return { nodes, edges, bounds };
   }, [effectiveConfig?.agents]);
 
+  // Fit the topology into its canvas (zoom <= 1.25, ~40px padding, legend strip kept clear), centered.
+  const [topoEl, setTopoEl] = useState<HTMLDivElement | null>(null);
+  const [topoFit, setTopoFit] = useState({ x: 0, y: 0, z: 1 });
+  useEffect(() => {
+    const el = topoEl;
+    if (!el || !graphLayout.bounds) return;
+    const { minX, maxX, minY, maxY } = graphLayout.bounds;
+    const fit = () => {
+      // shortcut: node box assumed ~150x70 (nodes are centered on x, hang below y); measure DOM if cards grow.
+      const left = minX - 75, gw = maxX - minX + 150, gh = maxY - minY + 70;
+      const pad = 40, W = el.clientWidth, H = el.clientHeight - 56;
+      const z = Math.max(0.25, Math.min(1.25, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
+      setTopoFit({ x: (W - gw * z) / 2 - left * z, y: Math.max(pad / 2, (H - gh * z) / 2) - minY * z, z });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [graphLayout, topoEl]);
+
+  const pageHeader = (
+    <PageHeader
+      eyebrow="Organization"
+      title="Org Configurations"
+      subtitle="Manage agent, tool, and integration settings"
+    />
+  );
+
   if (identityLoading || loading) {
     return (
-      <div className="min-h-screen bg-stone-950 text-stone-100 p-8">
-        <div className="animate-pulse">Loading configuration...</div>
-      </div>
+      <TeamPageShell header={pageHeader}>
+        <div className="space-y-6" aria-label="Loading configuration...">
+          <Skeleton className="h-10 w-full max-w-lg rounded-xl" />
+          <Skeleton className="h-24 w-full rounded-2xl" />
+          <Skeleton className="h-96 w-full rounded-2xl" />
+        </div>
+      </TeamPageShell>
     );
   }
 
   if (!identity?.org_id) {
     return (
-      <div className="min-h-screen bg-stone-950 text-stone-100 p-8">
-        <div className="text-red-400">
+      <TeamPageShell header={pageHeader}>
+        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 dark:bg-rose-900/20 dark:border-rose-500 dark:text-rose-300">
           No organization found. Use an org-scoped admin token to access configurations.
         </div>
-      </div>
+      </TeamPageShell>
     );
   }
 
   return (
-    <div className="min-h-screen bg-stone-950 text-stone-100">
-      {/* Breadcrumb Navigation */}
-      <div className="border-b border-stone-800 bg-stone-900 px-8 py-3">
-        <div className="flex items-center gap-2 text-sm">
-          <Link
-            href="/admin"
-            className="flex items-center gap-1.5 text-stone-400 hover:text-white transition-colors"
-          >
-            <Home className="w-4 h-4" />
-            <span>Admin Dashboard</span>
-          </Link>
-          <span className="text-stone-600">/</span>
-          <span className="text-white">Configuration</span>
-        </div>
-      </div>
-
-      {/* Header */}
-      <div className="border-b border-stone-800 bg-stone-900/50 px-8 py-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Configuration</h1>
-            <p className="text-stone-400 mt-1">
-              Manage agent, tool, and integration settings
-            </p>
-          </div>
-          
-          {/* Node Selector */}
-          <div className="flex items-center gap-4">
-            <label className="text-sm text-stone-400">Viewing:</label>
-            <select
-              value={selectedNode}
-              onChange={(e) => setSelectedNode(e.target.value)}
-              className="bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-forest"
-            >
-              {nodes.map((node) => (
-                <option key={node.node_id} value={node.node_id}>
-                  {node.name || node.node_id} ({node.node_type})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        
-        {/* Tabs */}
-        <div className="flex gap-1 mt-6">
+    <TeamPageShell header={pageHeader}>
+      {/* Tabs + Node Selector */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="relative min-w-0">
+        <div className="flex flex-wrap gap-2">
           {[
             { id: 'agents', label: 'Agents' },
             { id: 'tools', label: 'Tools' },
@@ -851,31 +861,43 @@ export default function AdminConfigPage() {
             { id: 'integrations', label: 'Integrations' },
             { id: 'raw', label: 'Raw JSON' },
           ].map((tab) => (
-            <button
+            <Chip
               key={tab.id}
+              active={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id as ConfigTab)}
-              className={`px-4 py-2 rounded-t-lg text-sm font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-stone-800 text-forest-light border-t border-l border-r border-stone-700'
-                  : 'text-stone-400 hover:text-white hover:bg-stone-800/50'
-              }`}
             >
               {tab.label}
-            </button>
+            </Chip>
           ))}
+        </div>
+        </div>
+        <div className="flex items-center gap-3 min-w-0">
+          <label htmlFor="config-node-select" className="text-sm text-slate-500 dark:text-slate-400 shrink-0">Viewing:</label>
+          <select
+            id="config-node-select"
+            value={selectedNode}
+            onChange={(e) => setSelectedNode(e.target.value)}
+            className="min-w-0 max-w-full h-10 px-3 rounded-xl bg-white text-sm text-slate-700 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
+          >
+            {nodes.map((node) => (
+              <option key={node.node_id} value={node.node_id}>
+                {node.name || node.node_id} ({node.node_type})
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
       {/* Content */}
-      <div className="p-8">
+      <div>
         {/* Status Messages */}
         {error && (
-          <div className="mb-6 p-4 bg-red-900/30 border border-red-700 rounded-lg text-red-300 whitespace-pre-line">
+          <div className="mb-6 p-4 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500 rounded-lg text-rose-700 dark:text-rose-300 whitespace-pre-line">
             {error}
           </div>
         )}
         {success && (
-          <div className="mb-6 p-4 bg-green-900/30 border border-green-700 rounded-lg text-green-300">
+          <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-green-700 dark:text-green-300">
             {success}
           </div>
         )}
@@ -883,20 +905,20 @@ export default function AdminConfigPage() {
         {/* Agents Tab */}
         {activeTab === 'agents' && effectiveConfig?.agents && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-white">Agent Configuration</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Agent Configuration</h2>
                 {selectedNode === identity?.org_id && (
-                  <p className="text-sm text-forest-light mt-1">
+                  <p className="text-sm text-emerald-600 dark:text-emerald-300 mt-1">
                     🌐 Org-Level Configuration - All teams inherit these settings
                   </p>
                 )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {/* Templates Button */}
                 <button
                   onClick={() => window.location.href = '/admin/templates'}
-                  className="flex items-center gap-2 px-4 py-2.5 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded-lg transition-all"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-white text-slate-700 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] hover:bg-slate-100 dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] dark:hover:bg-slate-600 text-sm font-semibold rounded-lg transition-all"
                   title="View agent templates marketplace"
                 >
                   <LayoutTemplate className="w-4 h-4" />
@@ -906,24 +928,24 @@ export default function AdminConfigPage() {
                 <div className="relative">
                   <button
                     onClick={() => setShowAgentTypeMenu(!showAgentTypeMenu)}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-forest hover:bg-forest-light/100 text-white rounded-lg transition-all"
+                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 text-white hover:bg-emerald-700 dark:hover:bg-emerald-400 text-sm font-semibold rounded-lg transition-all"
                   >
                     <span className="text-lg leading-none">+</span>
                     Add Agent
                   </button>
                   {showAgentTypeMenu && (
-                    <div className="absolute right-0 mt-2 w-56 bg-stone-800 rounded-lg shadow-xl border border-stone-700 z-50">
+                    <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-800 rounded-lg shadow-xl border border-slate-200 dark:border-slate-600 z-50">
                       <button
                         onClick={() => {
                           setShowAgentTypeMenu(false);
                           setShowAddAgent(true);
                         }}
-                        className="w-full px-4 py-3 text-left hover:bg-stone-700 transition-colors rounded-t-lg flex items-center gap-3"
+                        className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors rounded-t-lg flex items-center gap-3"
                       >
-                        <Bot className="w-4 h-4 text-forest-light" />
+                        <Bot className="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
                         <div>
-                          <div className="text-sm font-medium text-white">Add Local Agent</div>
-                          <div className="text-xs text-stone-400">Create a new internal agent</div>
+                          <div className="text-sm font-medium text-slate-900 dark:text-white">Add Local Agent</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">Create a new internal agent</div>
                         </div>
                       </button>
                       <button
@@ -931,25 +953,25 @@ export default function AdminConfigPage() {
                           setShowAgentTypeMenu(false);
                           setShowAddRemoteAgent(true);
                         }}
-                        className="w-full px-4 py-3 text-left hover:bg-stone-700 transition-colors rounded-b-lg flex items-center gap-3"
+                        className="w-full px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors rounded-b-lg flex items-center gap-3"
                       >
-                        <ExternalLink className="w-4 h-4 text-forest" />
+                        <ExternalLink className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                         <div>
-                          <div className="text-sm font-medium text-white">Add Remote A2A Agent</div>
-                          <div className="text-xs text-stone-400">Integrate external AI agent</div>
+                          <div className="text-sm font-medium text-slate-900 dark:text-white">Add Remote A2A Agent</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">Integrate external AI agent</div>
                         </div>
                       </button>
                     </div>
                   )}
                 </div>
                 {/* View toggle */}
-                <div className="flex items-center bg-stone-800 rounded-lg p-1">
+                <div className="flex items-center bg-slate-100 dark:bg-slate-900 rounded-lg p-1">
                   <button
                     onClick={() => setAgentViewMode('visual')}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-all ${
                       agentViewMode === 'visual'
-                        ? 'bg-stone-700 text-forest-light shadow-sm'
-                        : 'text-stone-400 hover:text-stone-300'
+                        ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-300 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                     }`}
                   >
                     <Network className="w-4 h-4" />
@@ -959,8 +981,8 @@ export default function AdminConfigPage() {
                     onClick={() => setAgentViewMode('json')}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm transition-all ${
                       agentViewMode === 'json'
-                        ? 'bg-stone-700 text-forest-light shadow-sm'
-                        : 'text-stone-400 hover:text-stone-300'
+                        ? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-300 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
                     }`}
                   >
                     <Code className="w-4 h-4" />
@@ -972,13 +994,42 @@ export default function AdminConfigPage() {
 
             {/* Visual Mode - Topology */}
             {agentViewMode === 'visual' && (
-              <div className="flex gap-4 min-h-[600px]">
+              <div className="flex flex-col lg:flex-row gap-4 lg:min-h-[600px]">
+                {/* Phone: the canvas is unreadable at 390px, so list the same nodes instead. */}
+                <Panel as="ul" className="md:hidden divide-y divide-slate-100 dark:divide-slate-700">
+                  {topologyRows(graphLayout).map(({ id, depth, subCount }) => {
+                    const agent = effectiveConfig.agents[id];
+                    if (!agent) return null;
+                    const enabled = agent.enabled !== false;
+                    const select = () => { setSelectedAgentId(id); setAgentDraft(agent); };
+                    return (
+                      <li
+                        key={id}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selectedAgentId === id}
+                        onClick={select}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } }}
+                        className={`flex items-center gap-3 py-3 pr-4 cursor-pointer ${listRowHoverClass} ${selectedAgentId === id ? 'bg-slate-50 dark:bg-slate-700' : ''}`}
+                        style={{ paddingLeft: 16 + depth * 20 }}
+                      >
+                        <Bot className="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                        <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-900 dark:text-white">{agent.name || id}</span>
+                        {id === effectiveConfig?.entrance_agent && (
+                          <Chip active tabIndex={-1} className="h-6! px-2! text-[11px]! pointer-events-none">Entrance</Chip>
+                        )}
+                        {subCount > 0 && <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{subCount} sub-agent{subCount === 1 ? '' : 's'}</span>}
+                        <StatusDot tone={enabled ? 'live' : 'idle'} label={enabled ? 'Enabled' : 'Disabled'} />
+                      </li>
+                    );
+                  })}
+                </Panel>
                 {/* Left: Topology Canvas */}
-                <div className="flex-1 bg-stone-900 border border-stone-800 rounded-lg overflow-auto relative">
-                  <div className="absolute inset-0 p-6">
-                    <div className="relative" style={{ minWidth: '800px', minHeight: '500px' }}>
+                <div ref={setTopoEl} style={{ height: Math.min(640, Math.max(420, ((graphLayout.bounds?.maxY ?? 0) - (graphLayout.bounds?.minY ?? 0) + 70) * 1.25 + 136)) }} className="hidden md:block lg:flex-1 lg:self-start bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden relative">
+                  <div className="absolute inset-0">
+                    <div className="relative" style={{ width: (graphLayout.bounds?.maxX ?? 0) + 150, height: (graphLayout.bounds?.maxY ?? 0) + 120, transform: `translate(${topoFit.x}px, ${topoFit.y}px) scale(${topoFit.z})`, transformOrigin: '0 0' }}>
                       {/* Connection Lines (SVG) */}
-                      <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }}>
+                      <svg className="absolute inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0, overflow: 'visible' }}>
                         <defs>
                           <marker
                             id="arrowhead-admin"
@@ -988,7 +1039,7 @@ export default function AdminConfigPage() {
                             refY="2.5"
                             orient="auto"
                           >
-                            <polygon points="0 0, 6 2.5, 0 5" className="fill-stone-500" />
+                            <polygon points="0 0, 6 2.5, 0 5" className="fill-slate-400" />
                           </marker>
                         </defs>
 
@@ -1007,7 +1058,7 @@ export default function AdminConfigPage() {
                               <path
                                 d={`M ${fromNode.x} ${fromY} Q ${fromNode.x} ${midY}, ${toNode.x} ${toY}`}
                                 fill="none"
-                                className="stroke-stone-700"
+                                className="stroke-slate-300 dark:stroke-slate-600"
                                 strokeWidth="1.5"
                                 markerEnd="url(#arrowhead-admin)"
                               />
@@ -1047,32 +1098,32 @@ export default function AdminConfigPage() {
                         );
                       })}
 
-                      {/* Legend */}
-                      <div className="absolute bottom-4 left-4 p-3 bg-stone-800/90 backdrop-blur rounded-lg border border-stone-700">
-                        <div className="flex items-center gap-4 text-xs text-stone-400">
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
-                            <span>Enabled</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <Sparkles className="w-3 h-3 text-amber-500" />
-                            <span>Entrance Agent</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-6 h-px bg-stone-500" />
-                            <span>→ Uses</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Click hint */}
-                      {!selectedAgentId && (
-                        <div className="absolute bottom-4 right-4 text-xs text-stone-500">
-                          Click an agent to configure
-                        </div>
-                      )}
                     </div>
                   </div>
+                  {/* Legend */}
+                  <div className="absolute bottom-3 left-3 right-3 md:right-auto z-10 px-3 py-2 bg-white/90 dark:bg-slate-800/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-600">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
+                        <span>Enabled</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles className="w-3 h-3 text-amber-500" />
+                        <span>Entrance Agent</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-6 h-px bg-slate-400 dark:bg-slate-500" />
+                        <span>→ Uses</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Click hint */}
+                  {!selectedAgentId && (
+                    <div className="hidden md:block absolute bottom-5 right-4 z-10 text-xs text-slate-500">
+                      Click an agent to configure
+                    </div>
+                  )}
                 </div>
 
                 {/* Right: Agent Details Panel */}
@@ -1081,19 +1132,19 @@ export default function AdminConfigPage() {
                   if (!currentAgent) return null;
 
                   return (
-                    <div className="w-96 bg-stone-900 border-l border-stone-800 overflow-auto">
+                    <div className="w-full lg:w-96 shrink-0 bg-white dark:bg-slate-800 border rounded-lg border-slate-200 dark:border-slate-700 overflow-auto">
                       <div className="p-6 space-y-6">
                         {/* Agent Header */}
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-4">
-                            <div className="w-11 h-11 rounded-lg bg-forest/30 border border-forest flex items-center justify-center">
-                              <Bot className="w-5 h-5 text-forest-light" />
+                            <div className="w-11 h-11 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 border border-emerald-500 flex items-center justify-center">
+                              <Bot className="w-5 h-5 text-emerald-600 dark:text-emerald-300" />
                             </div>
                             <div>
-                              <h2 className="text-lg font-semibold text-white">
+                              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                                 {currentAgent.name}
                               </h2>
-                              <p className="text-sm text-stone-500">{currentAgent.description}</p>
+                              <p className="text-sm text-slate-500">{currentAgent.description}</p>
                             </div>
                           </div>
 
@@ -1105,8 +1156,8 @@ export default function AdminConfigPage() {
                               }
                               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-colors ${
                                 agentDraft.enabled
-                                  ? 'bg-green-900/30 text-green-400'
-                                  : 'bg-stone-800 text-stone-500'
+                                  ? 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400'
+                                  : 'bg-slate-50 dark:bg-slate-900 text-slate-500'
                               }`}
                             >
                               {agentDraft.enabled ? (
@@ -1129,7 +1180,7 @@ export default function AdminConfigPage() {
                                 setAgentDraft({});
                                 setShowPrompt(false);
                               }}
-                              className="p-2 rounded-lg hover:bg-stone-800 text-stone-500"
+                              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"
                             >
                               <X className="w-5 h-5" />
                             </button>
@@ -1142,7 +1193,7 @@ export default function AdminConfigPage() {
                           const hasSubAgents = Object.keys(subAgents).length > 0;
                           return hasSubAgents && (
                             <div className="flex items-center gap-2">
-                              <span className="text-xs px-2 py-1 rounded-full bg-forest/30 text-forest-light flex items-center gap-1">
+                              <span className="text-xs px-2 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center gap-1">
                                 <Sparkles className="w-3 h-3" />
                                 Orchestrator
                               </span>
@@ -1153,15 +1204,15 @@ export default function AdminConfigPage() {
                         {/* Configuration Sections */}
                         <div className="space-y-4">
                           {/* Model Configuration */}
-                          <div className="bg-stone-800 rounded-xl p-4 border border-stone-700">
+                          <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
                             <div className="flex items-center gap-2 mb-4">
-                              <Zap className="w-5 h-5 text-yellow-500" />
-                              <h3 className="font-semibold text-white">Model</h3>
+                              <Zap className="w-5 h-5 text-amber-500" />
+                              <h3 className="font-semibold text-slate-900 dark:text-white">Model</h3>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="block text-xs font-medium text-stone-500 mb-1">
+                                <label className="block text-xs font-medium text-slate-500 mb-1">
                                   Model Name
                                 </label>
                                 <select
@@ -1172,7 +1223,7 @@ export default function AdminConfigPage() {
                                       model: { ...agentDraft.model, name: e.target.value } as AgentConfig['model'],
                                     })
                                   }
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-stone-600 bg-stone-900 text-white"
+                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                                 >
                                   <option value="inherit">inherit</option>
                                   <option value="sonnet">sonnet</option>
@@ -1182,7 +1233,7 @@ export default function AdminConfigPage() {
                               </div>
 
                               <div>
-                                <label className="block text-xs font-medium text-stone-500 mb-1">
+                                <label className="block text-xs font-medium text-slate-500 mb-1">
                                   Max Turns
                                 </label>
                                 <input
@@ -1196,24 +1247,24 @@ export default function AdminConfigPage() {
                                       max_turns: parseInt(e.target.value) || 20,
                                     })
                                   }
-                                  className="w-full px-3 py-2 text-sm rounded-lg border border-stone-600 bg-stone-900 text-white"
+                                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
                                 />
                               </div>
                             </div>
                           </div>
 
                           {/* System Prompt */}
-                          <div className="bg-stone-800 rounded-xl p-4 border border-stone-700">
+                          <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
                             <div className="flex items-center justify-between mb-4">
                               <div className="flex items-center gap-2">
-                                <Brain className="w-5 h-5 text-forest" />
-                                <h3 className="font-semibold text-white">
+                                <Brain className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                                <h3 className="font-semibold text-slate-900 dark:text-white">
                                   System Prompt
                                 </h3>
                               </div>
                               <button
                                 onClick={() => setShowPrompt(!showPrompt)}
-                                className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-300"
+                                className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
                               >
                                 {showPrompt ? (
                                   <>
@@ -1240,12 +1291,12 @@ export default function AdminConfigPage() {
                                     })
                                   }
                                   rows={12}
-                                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-stone-600 bg-stone-900 text-white resize-y"
+                                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white resize-y"
                                   placeholder="Enter system prompt..."
                                 />
                               </div>
                             ) : (
-                              <div className="text-sm text-stone-500 italic">
+                              <div className="text-sm text-slate-500 italic">
                                 {agentDraft.prompt?.system
                                   ? `${agentDraft.prompt.system.slice(0, 150)}...`
                                   : 'No prompt configured'}
@@ -1254,15 +1305,15 @@ export default function AdminConfigPage() {
                           </div>
 
                           {/* Tools */}
-                          <div className="bg-stone-800 rounded-xl p-4 border border-stone-700">
+                          <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
                             <div className="flex items-center justify-between mb-4">
                               <div className="flex items-center gap-2">
-                                <Wrench className="w-5 h-5 text-forest" />
-                                <h3 className="font-semibold text-white">Tools</h3>
+                                <Wrench className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                                <h3 className="font-semibold text-slate-900 dark:text-white">Tools</h3>
                               </div>
                               <button
                                 onClick={() => setShowToolPicker(!showToolPicker)}
-                                className="text-xs text-forest-light hover:text-forest-light flex items-center gap-1"
+                                className="text-xs text-emerald-600 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-300 flex items-center gap-1"
                               >
                                 {showToolPicker ? (
                                   <>
@@ -1281,7 +1332,7 @@ export default function AdminConfigPage() {
                             {showToolPicker ? (
                               <div className="space-y-4">
                                 {/* Instructions */}
-                                <div className="text-xs text-stone-400 bg-forest/20 border border-forest rounded-lg p-3">
+                                <div className="text-xs text-slate-500 dark:text-slate-400 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-500 rounded-lg p-3">
                                   <p className="mb-2">
                                     <strong>Default tools:</strong> Built-in tools automatically available to this agent.
                                   </p>
@@ -1296,7 +1347,7 @@ export default function AdminConfigPage() {
                                 {/* Disabled Default Tools */}
                                 {(agentDraft.disable_default_tools || []).length > 0 && (
                                   <div>
-                                    <div className="text-xs font-medium text-stone-300 mb-2">
+                                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
                                       Disabled Default Tools:
                                     </div>
                                     <div className="flex flex-wrap gap-2">
@@ -1309,7 +1360,7 @@ export default function AdminConfigPage() {
                                               disable_default_tools: (agentDraft.disable_default_tools || []).filter(t => t !== tool),
                                             });
                                           }}
-                                          className="group flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-red-900/30 text-red-400 hover:bg-red-900/50 transition-colors"
+                                          className="group flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors"
                                           title="Click to re-enable"
                                         >
                                           {tool}
@@ -1323,7 +1374,7 @@ export default function AdminConfigPage() {
                                 {/* Enabled Extra Tools */}
                                 {(agentDraft.enable_extra_tools || []).length > 0 && (
                                   <div>
-                                    <div className="text-xs font-medium text-stone-300 mb-2">
+                                    <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
                                       Enabled Extra Tools:
                                     </div>
                                     <div className="flex flex-wrap gap-2">
@@ -1336,7 +1387,7 @@ export default function AdminConfigPage() {
                                               enable_extra_tools: (agentDraft.enable_extra_tools || []).filter(t => t !== tool),
                                             });
                                           }}
-                                          className="group flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-green-900/30 text-green-400 hover:bg-green-900/50 transition-colors"
+                                          className="group flex items-center gap-1.5 px-2.5 py-1 text-xs rounded bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors"
                                           title="Click to remove"
                                         >
                                           {tool}
@@ -1358,11 +1409,11 @@ export default function AdminConfigPage() {
 
                                   return (
                                     <div>
-                                      <div className="text-xs font-medium text-stone-300 mb-2">
+                                      <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
                                         Default Tools {hasWildcard && '(all enabled)'}:
                                       </div>
                                       {hasWildcard ? (
-                                        <div className="text-xs text-stone-500 italic">
+                                        <div className="text-xs text-slate-500 italic">
                                           Using wildcard pattern (*). All built-in tools are enabled by default.
                                         </div>
                                       ) : (
@@ -1378,7 +1429,7 @@ export default function AdminConfigPage() {
                                                   disable_default_tools: [...(agentDraft.disable_default_tools || []), tool],
                                                 });
                                               }}
-                                              className="px-2.5 py-1 text-xs rounded bg-stone-700 text-stone-300 hover:bg-stone-600 transition-colors"
+                                              className="px-2.5 py-1 text-xs rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
                                               title="Click to disable"
                                             >
                                               {tool}
@@ -1392,13 +1443,13 @@ export default function AdminConfigPage() {
 
                                 {/* Add Extra Tools */}
                                 <div>
-                                  <div className="text-xs font-medium text-stone-300 mb-2">
+                                  <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-2">
                                     Add Extra Tools from Pool:
                                   </div>
                                   {loadingTools ? (
-                                    <div className="text-xs text-stone-500">Loading tool pool...</div>
+                                    <div className="text-xs text-slate-500">Loading tool pool...</div>
                                   ) : (
-                                    <div className="max-h-40 overflow-y-auto border border-stone-600 rounded-lg p-2">
+                                    <div className="max-h-40 overflow-y-auto border border-slate-300 dark:border-slate-600 rounded-lg p-2">
                                       <div className="flex flex-wrap gap-2">
                                         {toolPool
                                           .filter(t => !(agentDraft.enable_extra_tools || []).includes(t.name))
@@ -1411,13 +1462,13 @@ export default function AdminConfigPage() {
                                                 enable_extra_tools: [...(agentDraft.enable_extra_tools || []), tool.name],
                                               });
                                             }}
-                                            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg border border-dashed border-stone-500 text-stone-400 hover:border-forest-light hover:text-forest-light transition-colors"
+                                            className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg border border-dashed border-slate-400 dark:border-slate-500 text-slate-500 dark:text-slate-400 hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 transition-colors"
                                             title={tool.description || 'Add this tool'}
                                           >
                                             <span className="text-lg leading-none">+</span>
                                             {tool.name}
                                             {tool.source === 'mcp' && (
-                                              <span className="text-[10px] px-1 py-0.5 rounded bg-forest/30 text-forest-light">
+                                              <span className="text-[10px] px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">
                                                 MCP
                                               </span>
                                             )}
@@ -1425,7 +1476,7 @@ export default function AdminConfigPage() {
                                         ))}
                                       </div>
                                       {toolPool.length === 0 && (
-                                        <div className="text-xs text-stone-500 italic">
+                                        <div className="text-xs text-slate-500 italic">
                                           No tools in pool. Add MCPs or built-in tools first.
                                         </div>
                                       )}
@@ -1436,7 +1487,7 @@ export default function AdminConfigPage() {
                             ) : (
                               /* Compact summary view */
                               <div className="space-y-2">
-                                <div className="text-sm text-stone-400">
+                                <div className="text-sm text-slate-500 dark:text-slate-400">
                                   {(() => {
                                     const hasWildcard = agentDraft.tools?.['*'] === true;
                                     const enabledCount = Object.values(agentDraft.tools || {}).filter(Boolean).length;
@@ -1447,12 +1498,12 @@ export default function AdminConfigPage() {
                                     );
                                   })()}
                                   {(agentDraft.disable_default_tools || []).length > 0 && (
-                                    <span className="text-red-400">
+                                    <span className="text-rose-600 dark:text-rose-400">
                                       {' '}− {agentDraft.disable_default_tools?.length} disabled
                                     </span>
                                   )}
                                   {(agentDraft.enable_extra_tools || []).length > 0 && (
-                                    <span className="text-green-400">
+                                    <span className="text-green-600 dark:text-green-400">
                                       {' '}+ {agentDraft.enable_extra_tools?.length} extra
                                     </span>
                                   )}
@@ -1462,14 +1513,14 @@ export default function AdminConfigPage() {
                           </div>
 
                           {/* MCP Servers (Interactive) */}
-                          <div className="bg-stone-800 rounded-xl p-4 border border-stone-700">
+                          <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
                             <div className="flex items-center justify-between mb-4">
                               <div className="flex items-center gap-2">
-                                <Server className="w-5 h-5 text-forest" />
-                                <h3 className="font-semibold text-white">
+                                <Server className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                                <h3 className="font-semibold text-slate-900 dark:text-white">
                                   MCP Servers
                                 </h3>
-                                <span className="text-xs text-stone-500">
+                                <span className="text-xs text-slate-500">
                                   (click to enable/disable)
                                 </span>
                               </div>
@@ -1515,7 +1566,7 @@ export default function AdminConfigPage() {
                                                   }
                                                 });
                                               }}
-                                              className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors group bg-forest-light/100 text-white hover:bg-forest"
+                                              className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors group bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
                                               title={`Click to remove (${toolCount} tools)`}
                                             >
                                               <Server className="w-4 h-4" />
@@ -1538,7 +1589,7 @@ export default function AdminConfigPage() {
 
                                       return (
                                         <div>
-                                          <div className="text-xs text-stone-500 mb-2">Add MCP server:</div>
+                                          <div className="text-xs text-slate-500 mb-2">Add MCP server:</div>
                                           <div className="flex flex-wrap gap-2">
                                             {disabledMcps.map((mcp) => {
                                               const toolCount = mcp.enabled_tools.includes('*')
@@ -1557,7 +1608,7 @@ export default function AdminConfigPage() {
                                                       }
                                                     });
                                                   }}
-                                                  className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors bg-stone-700 border border-stone-600 text-stone-300 hover:border-forest hover:text-forest-light"
+                                                  className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors bg-slate-200 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-300"
                                                   title={`Click to add (${toolCount} tools)`}
                                                 >
                                                   <Server className="w-4 h-4" />
@@ -1572,7 +1623,7 @@ export default function AdminConfigPage() {
                                     })()}
 
                                     {availableMcps.length === 0 && (
-                                      <div className="text-sm text-stone-500 italic">
+                                      <div className="text-sm text-slate-500 italic">
                                         No MCP servers available. Configure them in the MCPs tab.
                                       </div>
                                     )}
@@ -1583,14 +1634,14 @@ export default function AdminConfigPage() {
                           </div>
 
                           {/* Sub-Agents (Interactive) */}
-                          <div className="bg-stone-800 rounded-xl p-4 border border-stone-700">
+                          <div className="bg-slate-50 dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
                             <div className="flex items-center justify-between mb-4">
                               <div className="flex items-center gap-2">
                                 <Users className="w-5 h-5 text-indigo-500" />
-                                <h3 className="font-semibold text-white">
+                                <h3 className="font-semibold text-slate-900 dark:text-white">
                                   Sub-Agents
                                 </h3>
-                                <span className="text-xs text-stone-500">
+                                <span className="text-xs text-slate-500">
                                   (click to add/remove)
                                 </span>
                               </div>
@@ -1655,8 +1706,8 @@ export default function AdminConfigPage() {
                                               }}
                                               className={`flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors group ${
                                                 isRemote
-                                                  ? 'bg-forest-light/100 text-white hover:bg-forest'
-                                                  : 'bg-forest text-white hover:bg-forest-dark'
+                                                  ? 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30'
+                                                  : 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30'
                                               }`}
                                               title={isRemote ? 'Remote A2A Agent - Click to remove' : 'Local Agent - Click to remove'}
                                             >
@@ -1684,7 +1735,7 @@ export default function AdminConfigPage() {
 
                                       return (
                                         <div>
-                                          <div className="text-xs text-stone-500 mb-2">Add sub-agent:</div>
+                                          <div className="text-xs text-slate-500 mb-2">Add sub-agent:</div>
                                           <div className="flex flex-wrap gap-2">
                                             {availableToAdd.map((agentId) => {
                                               const agent = combinedAgents[agentId];
@@ -1703,8 +1754,8 @@ export default function AdminConfigPage() {
                                                   }}
                                                   className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg border border-dashed transition-colors ${
                                                     isRemote
-                                                      ? 'border-forest text-forest-light hover:border-forest-light hover:text-forest-light'
-                                                      : 'border-stone-600 text-stone-400 hover:border-indigo-400 hover:text-indigo-400'
+                                                      ? 'border-emerald-500 text-emerald-600 dark:text-emerald-300 hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300'
+                                                      : 'border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-indigo-400 hover:text-indigo-400'
                                                   }`}
                                                   title={isRemote ? 'Remote A2A Agent - Click to add' : 'Local Agent - Click to add'}
                                                 >
@@ -1720,7 +1771,7 @@ export default function AdminConfigPage() {
                                     })()}
 
                                     {allAvailableIds.length === 0 && (
-                                      <p className="text-sm text-stone-500 italic">
+                                      <p className="text-sm text-slate-500 italic">
                                         No other agents available. Create more agents or add remote A2A agents.
                                       </p>
                                     )}
@@ -1735,7 +1786,7 @@ export default function AdminConfigPage() {
                         <button
                           onClick={saveAgentConfig}
                           disabled={saving}
-                          className="w-full px-4 py-2 bg-forest hover:bg-forest-light/100 text-white rounded-lg transition-colors disabled:opacity-50"
+                          className="w-full px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
                         >
                           {saving ? 'Saving...' : 'Save Changes'}
                         </button>
@@ -1748,16 +1799,16 @@ export default function AdminConfigPage() {
 
             {/* JSON Mode */}
             {agentViewMode === 'json' && (
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="space-y-3">
-                  <h3 className="text-sm font-medium text-stone-400">Effective Configuration</h3>
-                  <pre className="bg-stone-900 border border-stone-800 rounded-lg p-4 text-xs font-mono overflow-auto max-h-[500px] text-stone-300">
+                  <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400">Effective Configuration</h3>
+                  <pre className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4 text-xs font-mono overflow-auto max-h-[500px] text-slate-700 dark:text-slate-300">
                     {JSON.stringify({ agents: effectiveConfig.agents }, null, 2)}
                   </pre>
                 </div>
                 <div className="space-y-3">
-                  <h3 className="text-sm font-medium text-stone-400">Raw Configuration</h3>
-                  <pre className="bg-stone-900 border border-stone-800 rounded-lg p-4 text-xs font-mono overflow-auto max-h-[500px] text-stone-300">
+                  <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400">Raw Configuration</h3>
+                  <pre className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4 text-xs font-mono overflow-auto max-h-[500px] text-slate-700 dark:text-slate-300">
                     {JSON.stringify(rawConfig?.config?.agents || {}, null, 2)}
                   </pre>
                 </div>
@@ -1769,18 +1820,18 @@ export default function AdminConfigPage() {
         {/* Tools Tab */}
         {activeTab === 'tools' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-white">Built-in Tools</h2>
-                <p className="text-sm text-stone-400 mt-1">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Built-in Tools</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                   {toolMetadata.length} tools available across all categories
                 </p>
               </div>
             </div>
 
             {toolMetadata.length === 0 ? (
-              <div className="bg-stone-900 border border-stone-800 rounded-lg p-8 text-center">
-                <p className="text-stone-400">Loading tools...</p>
+              <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-8 text-center">
+                <p className="text-slate-500 dark:text-slate-400">Loading tools...</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -1793,13 +1844,13 @@ export default function AdminConfigPage() {
                     return acc;
                   }, {} as Record<string, ToolMetadata[]>)
                 ).sort(([a], [b]) => a.localeCompare(b)).map(([category, tools]) => (
-                  <div key={category} className="bg-stone-900 border border-stone-800 rounded-lg overflow-hidden">
-                    <div className="bg-stone-800/50 px-4 py-3 border-b border-stone-700">
-                      <h3 className="text-sm font-medium text-white capitalize">
+                  <div key={category} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
+                    <div className="bg-slate-50 dark:bg-slate-900/50 px-4 py-3 border-b border-slate-200 dark:border-slate-600">
+                      <h3 className="text-sm font-medium text-slate-900 dark:text-white capitalize">
                         {category} ({tools.length})
                       </h3>
                     </div>
-                    <div className="divide-y divide-stone-700">
+                    <div className="divide-y divide-slate-200 dark:divide-slate-700">
                       {tools.map((tool) => {
                         // Canonical format: tools dict has explicit true/false values
                         const toolsDict = (effectiveConfig?.tools as Record<string, boolean>) || {};
@@ -1808,17 +1859,17 @@ export default function AdminConfigPage() {
                         const isEnabled = toolsDict[tool.id] !== false;
 
                         return (
-                          <div key={tool.id} className="px-4 py-3 hover:bg-stone-800/30 transition-colors">
+                          <div key={tool.id} className="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
                             <div className="flex items-start justify-between gap-4">
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <code className="text-sm font-mono text-forest-light">{tool.id}</code>
+                                  <code className="text-sm font-mono text-emerald-600 dark:text-emerald-300">{tool.id}</code>
                                   {tool.required_integrations && tool.required_integrations.length > 0 && (
                                     <div className="flex items-center gap-1">
                                       {tool.required_integrations.map((int) => (
                                         <span
                                           key={int}
-                                          className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-forest/30 text-forest-light"
+                                          className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300"
                                         >
                                           {int}
                                         </span>
@@ -1826,7 +1877,7 @@ export default function AdminConfigPage() {
                                     </div>
                                   )}
                                 </div>
-                                <p className="text-sm text-stone-400 mt-1">{tool.description}</p>
+                                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{tool.description}</p>
                               </div>
                               <button
                                 onClick={() => handleToggleTool(tool.id, isEnabled)}
@@ -1840,8 +1891,8 @@ export default function AdminConfigPage() {
                                   </>
                                 ) : (
                                   <>
-                                    <ToggleLeft className="w-4 h-4 text-stone-500" />
-                                    <span className="text-xs text-stone-500">Disabled</span>
+                                    <ToggleLeft className="w-4 h-4 text-slate-500" />
+                                    <span className="text-xs text-slate-500">Disabled</span>
                                   </>
                                 )}
                               </button>
@@ -1860,11 +1911,11 @@ export default function AdminConfigPage() {
         {/* MCPs Tab */}
         {activeTab === 'mcps' && effectiveConfig && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">MCP Servers</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">MCP Servers</h2>
               <button
                 onClick={() => setShowAddMcpModal(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-forest hover:bg-forest-light/100 text-white rounded-lg transition-all"
+                className="flex items-center gap-2 px-4 py-2.5 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-all"
               >
                 <Plus className="w-4 h-4" />
                 Add MCP Server
@@ -1873,19 +1924,19 @@ export default function AdminConfigPage() {
 
             <div className="space-y-4">
               <div>
-                <h3 className="text-sm font-medium text-stone-400 mb-2">Default MCPs (Org-defined)</h3>
+                <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">Default MCPs (Org-defined)</h3>
                 <div className="grid gap-2">
                   {Object.entries((effectiveConfig.mcp_servers as Record<string, any>) || {}).map(([id, mcp]) => (
                     <div
                       key={id}
-                      className="bg-stone-900 border border-stone-800 rounded-lg p-4 flex items-center justify-between"
+                      className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-4 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`w-2 h-2 rounded-full ${mcp.enabled !== false ? 'bg-green-500' : 'bg-stone-600'}`} />
-                        <span className="text-white">{mcp.name || id}</span>
-                        <span className="text-xs text-stone-500">{mcp.type || 'mcp'}</span>
+                        <div className={`w-2 h-2 rounded-full ${mcp.enabled !== false ? 'bg-green-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                        <span className="text-slate-900 dark:text-white">{mcp.name || id}</span>
+                        <span className="text-xs text-slate-500">{mcp.type || 'mcp'}</span>
                       </div>
-                      <span className="text-xs text-stone-500">Inherited</span>
+                      <span className="text-xs text-slate-500">Inherited</span>
                     </div>
                   ))}
                 </div>
@@ -1893,16 +1944,16 @@ export default function AdminConfigPage() {
 
               {Object.keys((effectiveConfig.mcp_servers as Record<string, any>) || {}).length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-stone-400 mb-2">MCP Servers</h3>
+                  <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">MCP Servers</h3>
                   <div className="grid gap-2">
                     {Object.entries((effectiveConfig.mcp_servers as Record<string, any>) || {}).map(([id, mcp]) => (
                       <div
                         key={id}
-                        className="bg-stone-900 border border-forest rounded-lg p-4"
+                        className="bg-white dark:bg-slate-800 border border-emerald-500 rounded-lg p-4"
                       >
-                        <span className="text-white">{mcp.name || id}</span>
+                        <span className="text-slate-900 dark:text-white">{mcp.name || id}</span>
                         {mcp.description && (
-                          <p className="text-sm text-stone-500 mt-1">{mcp.description}</p>
+                          <p className="text-sm text-slate-500 mt-1">{mcp.description}</p>
                         )}
                       </div>
                     ))}
@@ -1911,7 +1962,7 @@ export default function AdminConfigPage() {
               )}
 
               {Object.entries((effectiveConfig.tools as Record<string, boolean>) || {}).filter(([, enabled]) => !enabled).length > 0 && (
-                <div className="text-sm text-stone-500">
+                <div className="text-sm text-slate-500">
                   Disabled tools: {Object.entries((effectiveConfig.tools as Record<string, boolean>) || {})
                     .filter(([, enabled]) => !enabled)
                     .map(([id]) => id)
@@ -1925,10 +1976,10 @@ export default function AdminConfigPage() {
         {/* Integrations Tab */}
         {activeTab === 'integrations' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-white">Integrations</h2>
-                <p className="text-sm text-stone-400 mt-1">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Integrations</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                   Configure third-party service connections. Click Configure to set credentials.
                 </p>
               </div>
@@ -1949,39 +2000,39 @@ export default function AdminConfigPage() {
                 return (
                   <div
                     key={integrationId}
-                    className="bg-stone-900 border border-stone-800 rounded-lg p-5 hover:border-stone-700 transition-colors"
+                    className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-5 hover:border-slate-300 dark:hover:border-slate-500 transition-colors"
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-center gap-3">
-                          <div className={`w-2.5 h-2.5 rounded-full ${isConfigured ? 'bg-green-500' : 'bg-yellow-500'}`} />
-                          <span className="font-semibold text-white">{schema.name}</span>
+                          <div className={`w-2.5 h-2.5 rounded-full ${isConfigured ? 'bg-green-500' : 'bg-amber-500'}`} />
+                          <span className="font-semibold text-slate-900 dark:text-white">{schema.name}</span>
                           <span className={`px-2 py-0.5 text-xs rounded ${
                             schema.level === 'org' 
-                              ? 'bg-purple-900/50 text-forest-light' 
-                              : 'bg-forest/50 text-forest-light'
+                              ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300' 
+                              : 'bg-emerald-100 dark:bg-emerald-500/30 text-emerald-600 dark:text-emerald-300'
                           }`}>
                             {schema.level}-level
                           </span>
                           {isConfigured ? (
-                            <span className="flex items-center gap-1 px-2 py-0.5 text-xs rounded bg-green-900/50 text-green-400">
+                            <span className="flex items-center gap-1 px-2 py-0.5 text-xs rounded bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400">
                               <Check className="w-3 h-3" /> Configured
                             </span>
                           ) : (
-                            <span className="flex items-center gap-1 px-2 py-0.5 text-xs rounded bg-yellow-900/50 text-yellow-400">
+                            <span className="flex items-center gap-1 px-2 py-0.5 text-xs rounded bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400">
                               <AlertTriangle className="w-3 h-3" /> Needs Setup
                             </span>
                           )}
                           {int?.locked && (
-                            <span className="px-2 py-0.5 text-xs rounded bg-red-900/50 text-red-400">
+                            <span className="px-2 py-0.5 text-xs rounded bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400">
                               Locked
                             </span>
                           )}
                         </div>
-                        <p className="text-sm text-stone-400 mt-2 ml-5">{schema.description}</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 ml-5">{schema.description}</p>
                         
                         {/* Field summary */}
-                        <div className="mt-3 ml-5 text-xs text-stone-500">
+                        <div className="mt-3 ml-5 text-xs text-slate-500">
                           {hasOrgFields && <span>{schema.org_fields.length} org fields</span>}
                           {hasOrgFields && hasTeamFields && <span className="mx-2">•</span>}
                           {hasTeamFields && <span>{schema.team_fields.length} team fields</span>}
@@ -1990,7 +2041,7 @@ export default function AdminConfigPage() {
                       
                       <button
                         onClick={() => openIntegrationEditor(integrationId)}
-                        className="flex items-center gap-2 px-4 py-2 text-sm bg-stone-800 hover:bg-stone-700 rounded-lg transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 text-sm bg-white text-slate-700 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] hover:bg-slate-100 dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] dark:hover:bg-slate-600 rounded-lg transition-colors"
                       >
                         <Settings className="w-4 h-4" />
                         Configure
@@ -2006,23 +2057,23 @@ export default function AdminConfigPage() {
         {/* Raw JSON Tab */}
         {activeTab === 'raw' && rawConfig && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-white">Raw Configuration</h2>
-              <div className="text-sm text-stone-400">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Raw Configuration</h2>
+              <div className="text-sm text-slate-500 dark:text-slate-400">
                 Version {rawConfig.version} • 
                 {rawConfig.updated_at && ` Updated ${new Date(rawConfig.updated_at).toLocaleString()}`}
               </div>
             </div>
             
-            <div className="bg-stone-900 border border-stone-800 rounded-lg p-6">
-              <pre className="text-sm text-stone-300 overflow-auto max-h-96">
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-6">
+              <pre className="text-sm text-slate-700 dark:text-slate-300 overflow-auto max-h-96">
                 {JSON.stringify(rawConfig.config, null, 2)}
               </pre>
             </div>
             
-            <div className="bg-stone-900/50 border border-stone-800 rounded-lg p-6">
-              <h3 className="text-sm font-medium text-stone-400 mb-4">Effective Configuration (Merged)</h3>
-              <pre className="text-sm text-stone-300 overflow-auto max-h-96">
+            <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-6">
+              <h3 className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-4">Effective Configuration (Merged)</h3>
+              <pre className="text-sm text-slate-700 dark:text-slate-300 overflow-auto max-h-96">
                 {JSON.stringify(effectiveConfig, null, 2)}
               </pre>
             </div>
@@ -2033,14 +2084,14 @@ export default function AdminConfigPage() {
       {/* Integration Edit Modal */}
       {editingIntegration && integrationSchemas[editingIntegration] && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-          <div className="bg-stone-900 border border-stone-700 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto">
-            <div className="p-6 border-b border-stone-800">
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto">
+            <div className="p-6 border-b border-slate-200 dark:border-slate-700">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="text-xl font-semibold text-white">
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
                     Configure {integrationSchemas[editingIntegration].name}
                   </h2>
-                  <p className="text-sm text-stone-400 mt-1">
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
                     {integrationSchemas[editingIntegration].description}
                   </p>
                 </div>
@@ -2050,7 +2101,7 @@ export default function AdminConfigPage() {
                     setIntegrationDraft({ config: {}, team_config: {} });
                     setShowSecrets({});
                   }}
-                  className="p-2 text-stone-400 hover:text-white transition-colors"
+                  className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -2061,19 +2112,19 @@ export default function AdminConfigPage() {
               {/* Org-level fields */}
               {integrationSchemas[editingIntegration].org_fields.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-forest-light mb-4 flex items-center gap-2">
-                    <span className="w-2 h-2 bg-purple-400 rounded-full" />
+                  <h3 className="text-sm font-medium text-emerald-600 dark:text-emerald-300 mb-4 flex items-center gap-2">
+                    <span className="w-2 h-2 bg-emerald-400 rounded-full" />
                     Organization Settings
                   </h3>
                   <div className="space-y-4">
                     {integrationSchemas[editingIntegration].org_fields.map((field) => (
                       <div key={field.name}>
-                        <label className="block text-sm text-stone-300 mb-2">
+                        <label className="block text-sm text-slate-700 dark:text-slate-300 mb-2">
                           {field.display_name}
-                          {field.required && <span className="text-red-400 ml-1">*</span>}
+                          {field.required && <span className="text-rose-600 dark:text-rose-400 ml-1">*</span>}
                         </label>
                         {field.description && (
-                          <p className="text-xs text-stone-500 mb-2">{field.description}</p>
+                          <p className="text-xs text-slate-500 mb-2">{field.description}</p>
                         )}
                         
                         {field.type === 'boolean' ? (
@@ -2082,15 +2133,15 @@ export default function AdminConfigPage() {
                               type="checkbox"
                               checked={getFieldValue(field.name, true) as boolean}
                               onChange={(e) => setFieldValue(field.name, e.target.checked, true)}
-                              className="w-4 h-4 rounded bg-stone-800 border-stone-600"
+                              className="w-4 h-4 rounded bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-600"
                             />
-                            <span className="text-stone-400 text-sm">Enable</span>
+                            <span className="text-slate-500 dark:text-slate-400 text-sm">Enable</span>
                           </label>
                         ) : field.allowed_values ? (
                           <select
                             value={String(getFieldValue(field.name, true) || field.default || '')}
                             onChange={(e) => setFieldValue(field.name, e.target.value, true)}
-                            className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                           >
                             <option value="">Select...</option>
                             {field.allowed_values.map((val) => (
@@ -2104,12 +2155,12 @@ export default function AdminConfigPage() {
                               value={getFieldValue(field.name, true) as string}
                               onChange={(e) => setFieldValue(field.name, e.target.value, true)}
                               placeholder={field.placeholder || '••••••••'}
-                              className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 pr-12 text-white font-mono text-sm"
+                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 pr-12 text-slate-900 dark:text-white font-mono text-sm"
                             />
                             <button
                               type="button"
                               onClick={() => setShowSecrets({ ...showSecrets, [field.name]: !showSecrets[field.name] })}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             >
                               {showSecrets[field.name] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -2120,7 +2171,7 @@ export default function AdminConfigPage() {
                             value={getFieldValue(field.name, true) as string}
                             onChange={(e) => setFieldValue(field.name, e.target.value, true)}
                             placeholder={field.placeholder || ''}
-                            className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                           />
                         )}
                       </div>
@@ -2132,19 +2183,19 @@ export default function AdminConfigPage() {
               {/* Team-level fields */}
               {integrationSchemas[editingIntegration].team_fields.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-forest-light mb-4 flex items-center gap-2">
-                    <span className="w-2 h-2 bg-forest-light rounded-full" />
+                  <h3 className="text-sm font-medium text-emerald-600 dark:text-emerald-300 mb-4 flex items-center gap-2">
+                    <span className="w-2 h-2 bg-emerald-500 rounded-full" />
                     Team Settings
                   </h3>
                   <div className="space-y-4">
                     {integrationSchemas[editingIntegration].team_fields.map((field) => (
                       <div key={field.name}>
-                        <label className="block text-sm text-stone-300 mb-2">
+                        <label className="block text-sm text-slate-700 dark:text-slate-300 mb-2">
                           {field.display_name}
-                          {field.required && <span className="text-red-400 ml-1">*</span>}
+                          {field.required && <span className="text-rose-600 dark:text-rose-400 ml-1">*</span>}
                         </label>
                         {field.description && (
-                          <p className="text-xs text-stone-500 mb-2">{field.description}</p>
+                          <p className="text-xs text-slate-500 mb-2">{field.description}</p>
                         )}
                         
                         {field.type === 'boolean' ? (
@@ -2153,15 +2204,15 @@ export default function AdminConfigPage() {
                               type="checkbox"
                               checked={getFieldValue(field.name, false) as boolean}
                               onChange={(e) => setFieldValue(field.name, e.target.checked, false)}
-                              className="w-4 h-4 rounded bg-stone-800 border-stone-600"
+                              className="w-4 h-4 rounded bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-600"
                             />
-                            <span className="text-stone-400 text-sm">Enable</span>
+                            <span className="text-slate-500 dark:text-slate-400 text-sm">Enable</span>
                           </label>
                         ) : field.allowed_values ? (
                           <select
                             value={String(getFieldValue(field.name, false) || field.default || '')}
                             onChange={(e) => setFieldValue(field.name, e.target.value, false)}
-                            className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                           >
                             <option value="">Select...</option>
                             {field.allowed_values.map((val) => (
@@ -2175,12 +2226,12 @@ export default function AdminConfigPage() {
                               value={getFieldValue(field.name, false) as string}
                               onChange={(e) => setFieldValue(field.name, e.target.value, false)}
                               placeholder={field.placeholder || '••••••••'}
-                              className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 pr-12 text-white font-mono text-sm"
+                              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 pr-12 text-slate-900 dark:text-white font-mono text-sm"
                             />
                             <button
                               type="button"
                               onClick={() => setShowSecrets({ ...showSecrets, [`team_${field.name}`]: !showSecrets[`team_${field.name}`] })}
-                              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-white"
+                              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                             >
                               {showSecrets[`team_${field.name}`] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                             </button>
@@ -2191,7 +2242,7 @@ export default function AdminConfigPage() {
                             value={getFieldValue(field.name, false) as string}
                             onChange={(e) => setFieldValue(field.name, e.target.value, false)}
                             placeholder={field.placeholder || ''}
-                            className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                            className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                           />
                         )}
                       </div>
@@ -2202,12 +2253,12 @@ export default function AdminConfigPage() {
               
               {/* Docs link */}
               {integrationSchemas[editingIntegration].docs_url && (
-                <div className="pt-4 border-t border-stone-800">
+                <div className="pt-4 border-t border-slate-200 dark:border-slate-700">
                   <a
                     href={integrationSchemas[editingIntegration].docs_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-sm text-forest-light hover:text-forest-light"
+                    className="text-sm text-emerald-600 dark:text-emerald-300 hover:text-emerald-600 dark:hover:text-emerald-300"
                   >
                     📚 View documentation →
                   </a>
@@ -2215,21 +2266,21 @@ export default function AdminConfigPage() {
               )}
             </div>
             
-            <div className="p-6 border-t border-stone-800 flex justify-end gap-3">
+            <div className="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
               <button
                 onClick={() => {
                   setEditingIntegration(null);
                   setIntegrationDraft({ config: {}, team_config: {} });
                   setShowSecrets({});
                 }}
-                className="px-4 py-2 text-stone-400 hover:text-white transition-colors"
+                className="px-4 py-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={saveIntegrationConfig}
                 disabled={saving}
-                className="px-4 py-2 bg-forest hover:bg-forest-dark text-white rounded-lg transition-colors disabled:opacity-50"
+                className="px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Configuration'}
               </button>
@@ -2241,14 +2292,14 @@ export default function AdminConfigPage() {
       {/* Add Agent Modal */}
       {showAddAgent && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-stone-900 border border-stone-700 rounded-xl w-full max-w-md">
-            <div className="p-6 border-b border-stone-800">
-              <h2 className="text-xl font-semibold text-white">Add New Agent</h2>
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl w-full max-w-md">
+            <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Add New Agent</h2>
             </div>
 
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-2">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Agent ID *
                 </label>
                 <input
@@ -2256,29 +2307,29 @@ export default function AdminConfigPage() {
                   value={newAgentId}
                   onChange={(e) => setNewAgentId(e.target.value)}
                   placeholder="e.g., security-scanner, database-expert"
-                  className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                   autoFocus
                 />
-                <p className="text-xs text-stone-500 mt-1">
+                <p className="text-xs text-slate-500 mt-1">
                   Use lowercase with hyphens (e.g., my-agent)
                 </p>
               </div>
             </div>
 
-            <div className="p-6 border-t border-stone-800 flex justify-end gap-3">
+            <div className="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
               <button
                 onClick={() => {
                   setShowAddAgent(false);
                   setNewAgentId('');
                 }}
-                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-white rounded-lg transition-colors"
+                className="px-4 py-2 bg-white text-slate-700 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] hover:bg-slate-100 dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] dark:hover:bg-slate-600 text-sm font-semibold rounded-lg transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateAgent}
                 disabled={saving || !newAgentId.trim()}
-                className="px-4 py-2 bg-forest hover:bg-forest-light/100 text-white rounded-lg transition-colors disabled:opacity-50"
+                className="px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
               >
                 {saving ? 'Creating...' : 'Create Agent'}
               </button>
@@ -2290,11 +2341,11 @@ export default function AdminConfigPage() {
       {/* Add Remote A2A Agent Modal */}
       {showAddRemoteAgent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm">
-          <div className="bg-stone-900 border border-stone-700 rounded-xl shadow-2xl w-full max-w-2xl mx-4 p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl shadow-2xl w-full max-w-2xl mx-4 p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <ExternalLink className="w-5 h-5 text-forest" />
-                <h3 className="text-lg font-semibold text-white">
+                <ExternalLink className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
                   Add Remote A2A Agent
                 </h3>
               </div>
@@ -2312,16 +2363,16 @@ export default function AdminConfigPage() {
                   });
                   setConnectionTestResult(null);
                 }}
-                className="p-1 rounded hover:bg-stone-800"
+                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700"
               >
-                <X className="w-5 h-5 text-stone-500" />
+                <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
 
             <div className="space-y-4">
               {/* ID */}
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-1">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Agent ID *
                 </label>
                 <input
@@ -2329,13 +2380,13 @@ export default function AdminConfigPage() {
                   value={newRemoteAgent.id}
                   onChange={(e) => setNewRemoteAgent({ ...newRemoteAgent, id: e.target.value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '_') })}
                   placeholder="e.g., security_scanner"
-                  className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                 />
               </div>
 
               {/* Name */}
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-1">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Display Name *
                 </label>
                 <input
@@ -2343,13 +2394,13 @@ export default function AdminConfigPage() {
                   value={newRemoteAgent.name}
                   onChange={(e) => setNewRemoteAgent({ ...newRemoteAgent, name: e.target.value })}
                   placeholder="e.g., Security Scanner Agent"
-                  className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                 />
               </div>
 
               {/* URL */}
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-1">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                   A2A Endpoint URL *
                 </label>
                 <input
@@ -2357,27 +2408,27 @@ export default function AdminConfigPage() {
                   value={newRemoteAgent.url}
                   onChange={(e) => setNewRemoteAgent({ ...newRemoteAgent, url: e.target.value })}
                   placeholder="https://hello.a2aregistry.org/a2a"
-                  className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                 />
               </div>
 
               {/* Description */}
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-1">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Description
                 </label>
                 <textarea
                   value={newRemoteAgent.description}
                   onChange={(e) => setNewRemoteAgent({ ...newRemoteAgent, description: e.target.value })}
                   placeholder="What does this agent do?"
-                  className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                   rows={2}
                 />
               </div>
 
               {/* Auth Type */}
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-1">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Authentication
                 </label>
                 <select
@@ -2386,7 +2437,7 @@ export default function AdminConfigPage() {
                     ...newRemoteAgent,
                     auth: { type: e.target.value as any }
                   })}
-                  className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                 >
                   <option value="none">No Authentication (Public)</option>
                   <option value="bearer">Bearer Token</option>
@@ -2398,7 +2449,7 @@ export default function AdminConfigPage() {
               {/* Auth Fields - Bearer */}
               {newRemoteAgent.auth.type === 'bearer' && (
                 <div>
-                  <label className="block text-sm font-medium text-stone-400 mb-1">
+                  <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                     Bearer Token *
                   </label>
                   <input
@@ -2409,7 +2460,7 @@ export default function AdminConfigPage() {
                       auth: { ...newRemoteAgent.auth, token: e.target.value }
                     })}
                     placeholder="sk-..."
-                    className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                   />
                 </div>
               )}
@@ -2418,7 +2469,7 @@ export default function AdminConfigPage() {
               {newRemoteAgent.auth.type === 'apikey' && (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-stone-400 mb-1">
+                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                       API Key *
                     </label>
                     <input
@@ -2428,12 +2479,12 @@ export default function AdminConfigPage() {
                         ...newRemoteAgent,
                         auth: { ...newRemoteAgent.auth, api_key: e.target.value }
                       })}
-                      className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-stone-400 mb-1">
+                      <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                         Location
                       </label>
                       <select
@@ -2442,14 +2493,14 @@ export default function AdminConfigPage() {
                           ...newRemoteAgent,
                           auth: { ...newRemoteAgent.auth, location: e.target.value as 'header' | 'query' }
                         })}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                       >
                         <option value="header">Header</option>
                         <option value="query">Query Param</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-stone-400 mb-1">
+                      <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                         Key Name
                       </label>
                       <input
@@ -2459,7 +2510,7 @@ export default function AdminConfigPage() {
                           ...newRemoteAgent,
                           auth: { ...newRemoteAgent.auth, key_name: e.target.value }
                         })}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                       />
                     </div>
                   </div>
@@ -2470,7 +2521,7 @@ export default function AdminConfigPage() {
               {newRemoteAgent.auth.type === 'oauth2' && (
                 <>
                   <div>
-                    <label className="block text-sm font-medium text-stone-400 mb-1">
+                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                       Token URL *
                     </label>
                     <input
@@ -2481,12 +2532,12 @@ export default function AdminConfigPage() {
                         auth: { ...newRemoteAgent.auth, token_url: e.target.value }
                       })}
                       placeholder="https://auth.example.com/oauth/token"
-                      className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-stone-400 mb-1">
+                      <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                         Client ID *
                       </label>
                       <input
@@ -2496,11 +2547,11 @@ export default function AdminConfigPage() {
                           ...newRemoteAgent,
                           auth: { ...newRemoteAgent.auth, client_id: e.target.value }
                         })}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-stone-400 mb-1">
+                      <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                         Client Secret *
                       </label>
                       <input
@@ -2510,12 +2561,12 @@ export default function AdminConfigPage() {
                           ...newRemoteAgent,
                           auth: { ...newRemoteAgent.auth, client_secret: e.target.value }
                         })}
-                        className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white font-mono text-sm"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-sm"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-stone-400 mb-1">
+                    <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                       Scope (Optional)
                     </label>
                     <input
@@ -2526,7 +2577,7 @@ export default function AdminConfigPage() {
                         auth: { ...newRemoteAgent.auth, scope: e.target.value }
                       })}
                       placeholder="read write"
-                      className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                     />
                   </div>
                 </>
@@ -2534,7 +2585,7 @@ export default function AdminConfigPage() {
 
               {/* Timeout */}
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-1">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-1">
                   Timeout (seconds)
                 </label>
                 <input
@@ -2543,7 +2594,7 @@ export default function AdminConfigPage() {
                   onChange={(e) => setNewRemoteAgent({ ...newRemoteAgent, timeout: parseInt(e.target.value) || 300 })}
                   min={10}
                   max={600}
-                  className="w-full px-3 py-2 rounded-lg border border-stone-700 bg-stone-800 text-white"
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -2551,8 +2602,8 @@ export default function AdminConfigPage() {
               {connectionTestResult && (
                 <div className={`p-3 rounded-lg ${
                   connectionTestResult.success
-                    ? 'bg-green-900/20 border border-green-800'
-                    : 'bg-red-900/20 border border-red-800'
+                    ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800'
+                    : 'bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500/60'
                 }`}>
                   <div className="flex items-center gap-2">
                     {connectionTestResult.success ? (
@@ -2561,7 +2612,7 @@ export default function AdminConfigPage() {
                       <XCircle className="w-4 h-4 text-clay" />
                     )}
                     <span className={`text-sm ${
-                      connectionTestResult.success ? 'text-green-300' : 'text-red-300'
+                      connectionTestResult.success ? 'text-green-700 dark:text-green-300' : 'text-rose-700 dark:text-rose-300'
                     }`}>
                       {connectionTestResult.message}
                     </span>
@@ -2570,7 +2621,7 @@ export default function AdminConfigPage() {
               )}
 
               {/* Actions */}
-              <div className="flex justify-between items-center gap-3 pt-2 border-t border-stone-700">
+              <div className="flex justify-between items-center gap-3 pt-2 border-t border-slate-200 dark:border-slate-600">
                 <button
                   onClick={async () => {
                     setTestingConnection(true);
@@ -2589,7 +2640,7 @@ export default function AdminConfigPage() {
                     }
                   }}
                   disabled={!newRemoteAgent.url || testingConnection}
-                  className="px-4 py-2 text-sm text-stone-400 hover:text-white disabled:opacity-50"
+                  className="px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white disabled:opacity-50"
                 >
                   {testingConnection ? (
                     <span className="flex items-center gap-2">
@@ -2616,7 +2667,7 @@ export default function AdminConfigPage() {
                       });
                       setConnectionTestResult(null);
                     }}
-                    className="px-4 py-2 text-sm text-stone-400 hover:text-white"
+                    className="px-4 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   >
                     Cancel
                   </button>
@@ -2666,7 +2717,7 @@ export default function AdminConfigPage() {
                       }
                     }}
                     disabled={!newRemoteAgent.id || !newRemoteAgent.name || !newRemoteAgent.url || saving}
-                    className="px-4 py-2 text-sm bg-forest text-white rounded-lg hover:bg-forest-dark disabled:opacity-50"
+                    className="px-4 py-2 text-sm rounded-lg bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 disabled:opacity-50"
                   >
                     {saving ? (
                       <span className="flex items-center gap-2">
@@ -2687,15 +2738,15 @@ export default function AdminConfigPage() {
       {/* Add MCP Modal */}
       {showAddMcpModal && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-stone-900 border border-stone-700 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto">
-            <div className="p-6 border-b border-stone-800 sticky top-0 bg-stone-900 z-10">
-              <h2 className="text-xl font-semibold text-white">Add Custom MCP Server</h2>
-              <p className="text-sm text-stone-400 mt-1">Add a custom Model Context Protocol server</p>
+          <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto">
+            <div className="p-6 border-b border-slate-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800 z-10">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Add Custom MCP Server</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Add a custom Model Context Protocol server</p>
             </div>
 
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-2">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Name *
                 </label>
                 <input
@@ -2703,12 +2754,12 @@ export default function AdminConfigPage() {
                   value={newMcpForm.name}
                   onChange={(e) => setNewMcpForm({ ...newMcpForm, name: e.target.value })}
                   placeholder="My Custom Server"
-                  className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-2">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Description
                 </label>
                 <input
@@ -2716,12 +2767,12 @@ export default function AdminConfigPage() {
                   value={newMcpForm.description}
                   onChange={(e) => setNewMcpForm({ ...newMcpForm, description: e.target.value })}
                   placeholder="Provides access to..."
-                  className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-2">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Command *
                 </label>
                 <input
@@ -2729,12 +2780,12 @@ export default function AdminConfigPage() {
                   value={newMcpForm.command}
                   onChange={(e) => setNewMcpForm({ ...newMcpForm, command: e.target.value })}
                   placeholder="npx"
-                  className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white font-mono"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-2">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Arguments (comma-separated)
                 </label>
                 <input
@@ -2742,12 +2793,12 @@ export default function AdminConfigPage() {
                   value={newMcpForm.args}
                   onChange={(e) => setNewMcpForm({ ...newMcpForm, args: e.target.value })}
                   placeholder="-y, @modelcontextprotocol/server-filesystem"
-                  className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white font-mono"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white font-mono"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-stone-400 mb-2">
+                <label className="block text-sm font-medium text-slate-500 dark:text-slate-400 mb-2">
                   Environment Variables (one per line, KEY=VALUE format)
                 </label>
                 <textarea
@@ -2755,25 +2806,25 @@ export default function AdminConfigPage() {
                   onChange={(e) => setNewMcpForm({ ...newMcpForm, env: e.target.value })}
                   placeholder="API_KEY=your-key&#10;BASE_URL=https://api.example.com"
                   rows={4}
-                  className="w-full bg-stone-800 border border-stone-700 rounded-lg px-4 py-2 text-white font-mono text-sm"
+                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-600 rounded-lg px-4 py-2 text-slate-900 dark:text-white font-mono text-sm"
                 />
               </div>
             </div>
 
-            <div className="p-6 border-t border-stone-800 flex justify-end gap-3 sticky bottom-0 bg-stone-900">
+            <div className="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3 sticky bottom-0 bg-white dark:bg-slate-800">
               <button
                 onClick={() => {
                   setShowAddMcpModal(false);
                   setNewMcpForm({ name: '', description: '', command: '', args: '', env: '' });
                 }}
-                className="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-white rounded-lg transition-colors"
+                className="px-4 py-2 bg-white text-slate-700 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] hover:bg-slate-100 dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] dark:hover:bg-slate-600 text-sm font-semibold rounded-lg transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleCreateMcp}
                 disabled={saving || !newMcpForm.name.trim() || !newMcpForm.command.trim()}
-                className="flex items-center gap-2 px-4 py-2 bg-forest hover:bg-forest-light/100 text-white rounded-lg transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
                 {saving ? 'Adding...' : 'Add MCP Server'}
@@ -2782,6 +2833,6 @@ export default function AdminConfigPage() {
           </div>
         </div>
       )}
-    </div>
+    </TeamPageShell>
   );
 }

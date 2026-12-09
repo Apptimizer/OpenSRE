@@ -33,6 +33,9 @@
 .dark {
   --background: var(--apl-neutral-800);
   --foreground: var(--apl-neutral-100);
+  /* Dark warning tints (amber-900/20 etc.) mix from the bright alert, not the brown 700. */
+  --color-amber-900: var(--apl-alert-500);
+  --color-amber-950: var(--apl-alert-500);
 }
 
 /*
@@ -187,7 +190,7 @@
 .dark :is(.text-emerald-400, .text-emerald-500, .text-emerald-600, .text-emerald-700, .text-emerald-800,
           .text-forest, .text-forest-dark, .text-forest-light, .dark\:text-forest-light,
           .text-accent, .text-accent-deep, .hover\:text-emerald-700:hover, .hover\:text-emerald-800:hover):not(:disabled) {
-  color: var(--apl-secondary-300);
+  color: var(--apl-secondary-200);
 }
 .dark :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-yellow-600, .text-yellow-700) {
   color: var(--apl-alert-400);
@@ -199,14 +202,36 @@
   color: var(--apl-success-400);
 }
 /* Light neutral tints with no dark:bg- of their own become a faint lift on the dark surface. */
-.dark :is(.bg-slate-50, .bg-stone-50, [class*="bg-slate-50/"], [class*="bg-stone-50/"]):not([class*="dark:bg-"]) {
+.dark :is(.bg-slate-50, .bg-stone-50, [class^="bg-slate-50/"], [class*=" bg-slate-50/"], [class^="bg-stone-50/"], [class*=" bg-stone-50/"]):not([class*="dark:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-neutral-100) 4%, transparent);
 }
-.dark :is(.bg-slate-100, .bg-stone-100, [class*="bg-slate-100/"], [class*="bg-stone-100/"]):not([class*="dark:bg-"]) {
+.dark :is(.bg-slate-100, .bg-stone-100, [class^="bg-slate-100/"], [class*=" bg-slate-100/"], [class^="bg-stone-100/"], [class*=" bg-stone-100/"]):not([class*="dark:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-neutral-100) 8%, transparent);
 }
 .dark :is(.hover\:bg-slate-50, .hover\:bg-stone-50, .hover\:bg-slate-100, .hover\:bg-stone-100):hover:not([class*="dark:hover:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-neutral-100) 8%, transparent);
+}
+
+/* Indigo selection tints with no dark:bg- of their own become a translucent indigo on dark surfaces. */
+.dark :is(.bg-emerald-50, .bg-emerald-100, [class^="bg-emerald-50/"], [class*=" bg-emerald-50/"], [class^="bg-emerald-100/"], [class*=" bg-emerald-100/"]):not([class*="dark:bg-"]) {
+  background-color: color-mix(in srgb, var(--apl-secondary-500) 22%, transparent);
+}
+.dark :is(.hover\:bg-emerald-100:hover, [class*="hover:bg-emerald-100/"]:hover):not([class*="dark:hover:bg-"]) {
+  background-color: color-mix(in srgb, var(--apl-secondary-500) 32%, transparent);
+}
+
+/* Light neutral borders with no dark:border- of their own read as bright outlines on dark surfaces. */
+.dark :is(.border-slate-100, .border-slate-200, .border-slate-300, [class^="border-slate-200/"], [class*=" border-slate-200/"],
+          [class^="border-slate-100/"], [class*=" border-slate-100/"]):not([class*="dark:border-"]) {
+  border-color: var(--apl-neutral-600);
+}
+
+/* Alert tints with no dark:bg- of their own: a translucent amber, not the light cream. */
+.dark :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, [class^="bg-amber-50/"], [class*=" bg-amber-50/"]):not([class*="dark:bg-"]) {
+  background-color: color-mix(in srgb, var(--apl-alert-500) 14%, transparent);
+}
+.dark :is(.border-amber-200, .border-amber-300, [class^="border-amber-200/"], [class*=" border-amber-200/"]):not([class*="dark:border-"]) {
+  border-color: color-mix(in srgb, var(--apl-alert-500) 40%, transparent);
 }
 
 body {
@@ -234,10 +259,14 @@ body {
   background-color: var(--apl-secondary-500);
   animation: livepulse 1.8s var(--apl-ease) infinite;
 }
+/* background-image only: the shorthand would wipe the skeleton's base colour. */
 .shimmer {
-  background: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 0.7) 50%, transparent 75%);
+  background-image: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 0.7) 50%, transparent 75%);
   background-size: 200% 100%;
   animation: shimmer 2.6s linear infinite;
+}
+.dark .shimmer {
+  background-image: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 0.06) 50%, transparent 75%);
 }
 .breath {
   animation: breath 4s ease-in-out infinite;

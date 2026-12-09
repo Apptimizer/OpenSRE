@@ -14,7 +14,6 @@ import {
   TEAM_CONTEXT_HARD_CAP,
 } from '@/lib/teamContext';
 import {
-  ScrollText,
   Plus,
   Save,
   CheckCircle,
@@ -26,7 +25,8 @@ import {
   Pencil,
   AlertTriangle,
 } from 'lucide-react';
-import { PageHeader, Button, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, ErrorState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
 
 type PageMode = 'view' | 'edit';
 
@@ -66,9 +66,6 @@ function hasContent(sections: TeamContextSection[]): boolean {
 const cardClass =
   'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden';
 
-const ghostBtnClass =
-  'inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13.5px] font-medium border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 hover:bg-slate-50 transition';
-
 export default function TeamContextPage() {
   const { identity } = useIdentity();
   const teamId = identity?.team_node_id;
@@ -76,6 +73,7 @@ export default function TeamContextPage() {
   const [sections, setSections] = useState<TeamContextSection[]>([]);
   const [mode, setMode] = useState<PageMode>('edit');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showTemplateConfirm, setShowTemplateConfirm] = useState(false);
@@ -97,12 +95,13 @@ export default function TeamContextPage() {
         const parsed = parseTeamContextSections(data);
         setSections(parsed);
         setMode(hasContent(parsed) ? 'view' : 'edit');
+        setLoadError(null);
       } else {
-        setMessage({ type: 'error', text: `Failed to load config (${res.status})` });
+        setLoadError((await responseError(res)).message);
       }
     } catch (e) {
       console.error('Failed to load team context:', e);
-      setMessage({ type: 'error', text: 'Failed to load team context' });
+      setLoadError(e instanceof Error ? e.message : 'Failed to load team context');
     } finally {
       setLoading(false);
     }
@@ -197,24 +196,25 @@ export default function TeamContextPage() {
     <TeamPageShell
       header={
         <PageHeader
-          eyebrow="Team Context"
-          title="Context"
+          eyebrow="Workspace"
+          title="Team Context"
           subtitle="Operating facts injected into every investigation's system prompt"
           actions={
-            mode === 'view' ? (
+            // No editing over a config we failed to read: saving would overwrite it with nothing.
+            loadError ? null : mode === 'view' ? (
               <Button type="button" onClick={() => setMode('edit')}>
                 <Pencil className="w-4 h-4" />
                 Edit
               </Button>
             ) : (
               <>
-                <Button type="button" variant="secondary" onClick={applyTemplate}>
+                <Button type="button" variant="secondary" onClick={applyTemplate} title="Start from template" className="max-sm:px-3">
                   <LayoutTemplate className="w-4 h-4" />
-                  Start from template
+                  <span className="max-sm:sr-only">Start from template</span>
                 </Button>
-                <Button type="button" variant="secondary" onClick={addSection}>
+                <Button type="button" variant="secondary" onClick={addSection} title="Add section" className="max-sm:px-3">
                   <Plus className="w-4 h-4" />
-                  Add section
+                  <span className="max-sm:sr-only">Add section</span>
                 </Button>
                 <Button
                   type="button"
@@ -259,7 +259,7 @@ export default function TeamContextPage() {
             overCap
               ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
               : nearCap
-                ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20'
+                ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-500/10'
                 : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800'
           }`}
         >
@@ -305,31 +305,32 @@ export default function TeamContextPage() {
           <Skeleton className="h-24 w-full rounded-xl" />
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load team context" message={loadError} onRetry={loadConfig} />
       ) : sections.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-slate-300 dark:border-slate-600 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-          <ScrollText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <p className="text-slate-600 dark:text-slate-400 mb-1">No sections yet</p>
-          <p className="text-slate-500 text-sm mb-6">
-            Add custom sections or start from the suggested template
-          </p>
-          <div className="flex justify-center gap-2">
-            <button type="button" onClick={addSection} className={ghostBtnClass}>
-              <Plus className="w-4 h-4" />
-              Add section
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSections(applyStarterTemplate());
-                setMode('edit');
-              }}
-              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13.5px] font-medium bg-emerald-100/50 text-emerald-700 hover:bg-emerald-100/80 transition"
-            >
-              <LayoutTemplate className="w-4 h-4" />
-              Use starter template
-            </button>
-          </div>
-        </div>
+        <EmptyState
+          title="No sections yet"
+          description="Add custom sections or start from the suggested template"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" variant="secondary" onClick={addSection}>
+                <Plus className="w-4 h-4" />
+                Add section
+              </Button>
+              <Button
+                type="button"
+                variant="soft"
+                onClick={() => {
+                  setSections(applyStarterTemplate());
+                  setMode('edit');
+                }}
+              >
+                <LayoutTemplate className="w-4 h-4" />
+                Use starter template
+              </Button>
+            </div>
+          }
+        />
       ) : mode === 'view' ? (
         <div className={`${cardClass} p-6`}>
           {renderedPreview ? (

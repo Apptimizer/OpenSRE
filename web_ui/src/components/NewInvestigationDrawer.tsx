@@ -53,7 +53,7 @@ export function NewInvestigationDrawer({ open, onClose, onComplete }: Props) {
               <Sparkles className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
-              <h2 className="font-semibold text-slate-900">New Investigation</h2>
+              <h2 className="font-semibold text-slate-900">New investigation</h2>
               <p className="text-xs text-slate-500">AI-powered incident investigation</p>
             </div>
           </div>

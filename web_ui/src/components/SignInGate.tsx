@@ -153,12 +153,9 @@ export function SignInGate({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen grid lg:grid-cols-[1.1fr_0.9fr] bg-white text-slate-900">
       <LoginHero />
 
-      <div className="flex items-center justify-center min-h-[50vh] lg:min-h-screen px-6 py-14 lg:px-12 xl:px-14 bg-background border-l border-slate-200/60">
+      <div className="flex items-center justify-center min-h-[50vh] lg:min-h-screen px-6 py-14 lg:px-12 xl:px-14 bg-background border-t border-slate-200/60 lg:border-t-0 lg:border-l dark:border-slate-600">
         <div className="w-full max-w-[440px]">
           <header className="mb-8">
-            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-400 mb-4">
-              Team console
-            </div>
             <h2 className="text-4xl md:text-[2.75rem] font-medium tracking-tight text-slate-900 leading-none">
               Sign in<span className="text-emerald-700">.</span>
             </h2>
