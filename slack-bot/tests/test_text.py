@@ -8,6 +8,7 @@ from text import (
     should_ignore,
     strip_mention,
     thread_id,
+    to_mrkdwn,
     truncate,
     with_run_link,
 )
@@ -52,3 +53,15 @@ def test_run_link_and_truncate():
     linked = with_run_link("summary", "https://opensre.example", "abc")
     assert linked.endswith("<https://opensre.example/team/agent-runs/abc|View in OpenSRE>")
     assert truncate("x" * 20, limit=10).endswith("…")
+
+
+def test_to_mrkdwn():
+    assert to_mrkdwn("**Root cause:** pool exhausted") == "*Root cause:* pool exhausted"
+    assert to_mrkdwn("__bold__ and *italic*") == "*bold* and _italic_"
+    assert to_mrkdwn("## Timeline\n- 09:17 created\n* 10:10 fix") == "*Timeline*\n• 09:17 created\n• 10:10 fix"
+    assert to_mrkdwn("see [PR #5](https://github.com/a/b/pull/5)") == "see <https://github.com/a/b/pull/5|PR #5>"
+    assert to_mrkdwn("~~old~~ new") == "~old~ new"
+    assert to_mrkdwn("keep `**raw**` and ```\n**x** = 2 * 3\n```") == "keep `**raw**` and ```\n**x** = 2 * 3\n```"
+    assert to_mrkdwn("2 * 3 * 4 and a*b*c") == "2 * 3 * 4 and a*b*c"
+    assert to_mrkdwn("<https://x.io|View in OpenSRE>") == "<https://x.io|View in OpenSRE>"
+    assert to_mrkdwn("") == ""

@@ -8,6 +8,7 @@ import aiohttp
 
 from config import Config
 from text import (
+    to_mrkdwn,
     error_text,
     parse_sse_data,
     progress_line,
@@ -243,6 +244,6 @@ async def _display_name(client: Any, user_id: str) -> str:
 
 async def _update(client: Any, channel: str, ts: str, text: str) -> None:
     try:
-        await client.chat_update(channel=channel, ts=ts, text=text)
+        await client.chat_update(channel=channel, ts=ts, text=to_mrkdwn(text))
     except Exception:
         logger.exception("chat.update failed")
