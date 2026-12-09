@@ -2,48 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  ShieldCheck,
-  Menu,
-  X,
-  Network,
-  Server,
-  BookOpen,
-  ScrollText,
-  Brain,
-  GitPullRequest,
-  Bot,
-  Cog,
-  LayoutDashboard,
-  Key,
-} from 'lucide-react';
+import { ShieldCheck, Menu, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { LogoFull } from './Logo';
 import { useState } from 'react';
-import { useIdentity } from '@/lib/useIdentity';
 import { AccountMenu } from './AccountMenu';
-
-// Navigation for team users
-const teamNavigation = [
-  { name: 'Dashboard', href: '/team', icon: LayoutDashboard },
-  { name: 'Agent Runs', href: '/team/agent-runs', icon: Bot },
-  { name: 'Agent Topology', href: '/team/agents', icon: Bot },
-  { name: 'Tools & MCPs', href: '/team/tools', icon: Server },
-  { name: 'Knowledge Base', href: '/team/knowledge', icon: BookOpen },
-  { name: 'Team Context', href: '/team/context', icon: ScrollText },
-  { name: 'Memory', href: '/team/memory', icon: Brain },
-  { name: 'Proposed Changes', href: '/team/pending-changes', icon: GitPullRequest },
-  { name: 'Settings', href: '/settings', icon: ShieldCheck },
-];
-
-// Navigation for admin users
-const adminNavigation = [
-  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  { name: 'Org Tree', href: '/admin/org-tree', icon: Network },
-  { name: 'Org Configurations', href: '/admin/config', icon: Cog },
-  { name: 'Token Management', href: '/admin/token-management', icon: Key },
-  { name: 'Settings', href: '/settings', icon: ShieldCheck },
-];
 
 // Navigation when not logged in
 const guestNavigation = [
@@ -51,41 +14,35 @@ const guestNavigation = [
 ];
 
 function isNavActive(pathname: string, href: string): boolean {
-  if (href === '/team') {
-    return pathname === '/team' || pathname === '/team/';
-  }
   return pathname === href || pathname.startsWith(href + '/');
 }
 
 export function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
-  const { identity } = useIdentity();
-  const nav =
-    identity?.role === 'admin'
-      ? adminNavigation
-      : identity?.role === 'team'
-        ? teamNavigation
-        : guestNavigation;
+  // Signed-in roles get AppShell (RootChrome); this sidebar only serves guests.
+  const nav = guestNavigation;
 
   return (
     <>
       {/* Mobile Menu Button */}
-      <button 
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-stone-50 dark:bg-stone-800 rounded-md shadow-md border border-stone-200 dark:border-stone-700"
+      <button
+        type="button"
+        className="lg:hidden fixed top-3 left-3 z-50 rounded-lg bg-white p-2 text-slate-600 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] dark:bg-slate-800 dark:text-slate-300 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
         onClick={() => setIsOpen(!isOpen)}
+        aria-label={isOpen ? 'Close navigation' : 'Open navigation'}
       >
-        {isOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+        {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
       </button>
 
       {/* Sidebar Container */}
       <div className={clsx(
-        "fixed inset-y-0 left-0 z-40 w-64 bg-white shadow-[inset_-1px_0_0_var(--apl-neutral-300)] dark:bg-stone-800 dark:shadow-[inset_-1px_0_0_var(--apl-neutral-600)] transform transition-transform duration-200 ease-[var(--apl-ease)] lg:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 w-64 bg-white shadow-[inset_-1px_0_0_var(--apl-neutral-300)] dark:bg-slate-800 dark:shadow-[inset_-1px_0_0_var(--apl-neutral-600)] transform transition-transform duration-200 ease-[var(--apl-ease)] lg:translate-x-0",
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <div className="flex flex-col h-full">
           {/* Logo Area */}
-          <div className="h-16 flex items-center px-6 shadow-[inset_0_-1px_0_var(--apl-neutral-300)] dark:shadow-[inset_0_-1px_0_var(--apl-neutral-600)]">
+          <div className="h-16 flex items-center pl-16 pr-6 lg:pl-6 shadow-[inset_0_-1px_0_var(--apl-neutral-300)] dark:shadow-[inset_0_-1px_0_var(--apl-neutral-600)]">
             <LogoFull />
           </div>
 
@@ -97,14 +54,15 @@ export function Sidebar() {
                 <Link
                   key={item.name}
                   href={item.href}
+                  onClick={() => setIsOpen(false)}
                   className={clsx(
                     "flex items-center h-10 px-3 text-sm rounded-lg transition-colors group",
                     isActive
                       ? "bg-emerald-100 text-emerald-600 font-semibold dark:bg-emerald-500/20 dark:text-emerald-300"
-                      : "text-stone-500 font-medium hover:bg-stone-100 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-stone-600 dark:hover:text-white"
+                      : "text-slate-500 font-medium hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                   )}
                 >
-                  <item.icon className={clsx("w-5 h-5 mr-3 transition-colors", isActive ? "text-current" : "text-stone-400 group-hover:text-current")} />
+                  <item.icon className={clsx("w-5 h-5 mr-3 transition-colors", isActive ? "text-current" : "text-slate-400 group-hover:text-current")} />
                   {item.name}
                 </Link>
               );
@@ -121,7 +79,7 @@ export function Sidebar() {
       {/* Overlay for mobile */}
       {isOpen && (
         <div 
-          className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-900/30 lg:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}

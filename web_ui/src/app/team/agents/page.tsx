@@ -397,22 +397,29 @@ export default function AgentSettingsPage() {
     return { nodes, edges, levels: sortedLevels, bounds, entranceAgentId: rootAgentId };
   }, [agents, remoteAgents, getEffectiveSubAgents, entranceAgentId]);
 
-  // Auto-center graph when it loads
+  // Fit the graph into the canvas (zoom <= 1, ~40px padding, legend strip kept clear), centered.
+  const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
+  const fitGraph = useCallback(() => {
+    const el = canvasEl;
+    if (!el || !graphLayout.bounds || graphLayout.nodes.length === 0) return;
+    const { minX, maxX, minY, maxY } = graphLayout.bounds;
+    // shortcut: node box assumed ~150x70 (nodes are centered on x, hang below y); measure DOM if cards grow.
+    const left = minX - 75, gw = maxX - minX + 150, gh = maxY - minY + 70;
+    const pad = 40, legend = 56;
+    const W = el.clientWidth, H = el.clientHeight - legend;
+    const z = Math.max(0.25, Math.min(1, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
+    setZoom(z);
+    setPanOffset({ x: (W - gw * z) / 2 - left * z, y: Math.max(pad / 2, (H - gh * z) / 2) - minY * z });
+  }, [graphLayout, canvasEl]);
+
   useEffect(() => {
-    if (graphLayout.nodes.length > 0 && graphLayout.bounds && typeof window !== 'undefined') {
-      const bounds = graphLayout.bounds;
-      const graphWidth = bounds.maxX - bounds.minX + 200; // Add padding
-      const graphHeight = bounds.maxY - bounds.minY + 200;
-      const viewportWidth = window.innerWidth * (selectedAgent ? 0.5 : 1);
-      const viewportHeight = window.innerHeight - 200;
-
-      // Center the graph in the viewport
-      const offsetX = (viewportWidth - graphWidth) / 2 - bounds.minX + 100;
-      const offsetY = (viewportHeight - graphHeight) / 2 - bounds.minY + 100;
-
-      setPanOffset({ x: offsetX, y: offsetY });
-    }
-  }, [graphLayout.nodes.length, graphLayout.bounds, selectedAgent]);
+    fitGraph();
+    const el = canvasEl;
+    if (!el) return;
+    const ro = new ResizeObserver(() => fitGraph());
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitGraph, canvasEl]);
 
   const handleAgentClick = (agentId: string) => {
     setSelectedAgent(agentId);
@@ -437,7 +444,7 @@ export default function AgentSettingsPage() {
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
     const delta = -e.deltaY / 1000;
-    setZoom(prevZoom => Math.max(0.5, Math.min(1.5, prevZoom + delta)));
+    setZoom(prevZoom => Math.max(0.25, Math.min(1.5, prevZoom + delta)));
   }, []);
 
   // Mouse drag handlers for panning
@@ -762,11 +769,11 @@ export default function AgentSettingsPage() {
           </div>
         ) : (
           /* Left Panel: Visual Topology */
-          <div className={`${selectedAgent ? 'w-1/2' : 'flex-1'} overflow-auto bg-slate-50 p-4 transition-all duration-300 relative`}>
+          <div className={`${selectedAgent ? 'w-1/2' : 'flex-1'} overflow-auto bg-slate-50 dark:bg-slate-900 p-4 transition-all duration-300 relative`}>
             {/* Zoom Controls */}
             <div className="absolute top-4 right-4 z-20 flex items-center gap-1 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm">
               <button
-                onClick={() => setZoom(z => Math.max(0.5, z - 0.1))}
+                onClick={() => setZoom(z => Math.max(0.25, z - 0.1))}
                 className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-l-lg"
               >
                 −
@@ -776,15 +783,23 @@ export default function AgentSettingsPage() {
               </span>
               <button
                 onClick={() => setZoom(z => Math.min(1.5, z + 0.1))}
-                className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-r-lg"
+                className="px-3 py-1.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
               >
                 +
+              </button>
+              <button
+                onClick={fitGraph}
+                aria-label="Fit graph to canvas"
+                className="px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-r-lg border-l border-slate-200 dark:border-slate-600"
+              >
+                Fit
               </button>
             </div>
 
           {/* Zoomable Canvas */}
           <div
-            className="relative min-h-[calc(100vh-200px)] overflow-hidden rounded-[1.5rem] border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800"
+            ref={setCanvasEl}
+            className="relative h-[360px] md:h-full md:min-h-[420px] overflow-hidden rounded-[1.5rem] border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800"
             onWheel={handleWheel}
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
@@ -795,9 +810,10 @@ export default function AgentSettingsPage() {
             }}
           >
             <div
-              className="relative p-6"
+              className="relative"
               style={{
-                minWidth: '600px',
+                width: (graphLayout.bounds?.maxX ?? 0) + 150,
+                height: (graphLayout.bounds?.maxY ?? 0) + 120,
                 transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoom})`,
                 transformOrigin: '0 0',
               }}
@@ -897,8 +913,8 @@ export default function AgentSettingsPage() {
             </div>
 
             {/* Legend - Fixed position, outside transformed container */}
-            <div className="absolute bottom-4 left-4 p-3 bg-white/90 dark:bg-slate-800/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-700 z-10">
-              <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400">
+            <div className="absolute bottom-3 left-3 right-3 md:right-auto px-3 py-2 bg-white/90 dark:bg-slate-800/90 backdrop-blur rounded-lg border border-slate-200 dark:border-slate-700 z-10">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
                 <div className="flex items-center gap-1.5">
                   <div className="w-2.5 h-2.5 rounded-full bg-green-500" />
                   <span>Enabled</span>
@@ -916,7 +932,7 @@ export default function AgentSettingsPage() {
 
             {/* Click hint - Fixed position, outside transformed container */}
             {!selectedAgent && (
-              <div className="absolute bottom-4 right-4 text-xs text-slate-400 dark:text-slate-600 z-10">
+              <div className="hidden md:block absolute bottom-5 right-4 text-xs text-slate-400 dark:text-slate-500 z-10">
                 Click an agent to configure
               </div>
             )}

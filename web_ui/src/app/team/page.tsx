@@ -60,7 +60,6 @@ interface Conversation {
 
 const RECENT_THREAD_LIMIT = 10;
 
-const SPARK_HEIGHTS = [30, 45, 35, 60, 50, 90, 75];
 
 function groupRunsIntoThreads(runs: AgentRun[]): Conversation[] {
   const groups = new Map<string, AgentRun[]>();
@@ -232,109 +231,75 @@ export default function TeamDashboardPage() {
         />
       )}
 
-      <TeamPageShell className="space-y-10">
-        <div className="flex flex-wrap items-end justify-between gap-8">
-          <PageHeader
-            eyebrow="Dashboard"
-            title="Today"
-            subtitle="Monitor your AI agents and team activity"
-          />
-          <div className="flex flex-col items-end gap-3 text-sm shrink-0">
-            {liveInvestigationCount > 0 && (
-              <span className="inline-flex items-center gap-2 text-slate-500">
-                <span className="live-dot w-2 h-2 rounded-full" aria-hidden />
-                <span className="font-mono text-[13px] tabular-nums">
-                  {liveInvestigationCount} live investigation
-                  {liveInvestigationCount !== 1 ? 's' : ''}
+      <TeamPageShell className="space-y-6">
+        <PageHeader
+          eyebrow="Dashboard"
+          title="Today"
+          subtitle="Monitor your AI agents and team activity"
+          actions={
+            <>
+              {liveInvestigationCount > 0 && (
+                <span className="inline-flex items-center gap-2 text-slate-500">
+                  <span className="live-dot w-2 h-2 rounded-full" aria-hidden />
+                  <span className="text-[13px] tabular-nums">
+                    {liveInvestigationCount} live investigation
+                    {liveInvestigationCount !== 1 ? 's' : ''}
+                  </span>
                 </span>
+              )}
+              <span className="text-xs text-slate-400">
+                Team: <span className="text-slate-600 dark:text-slate-300">{teamLabel}</span>
               </span>
-            )}
-            <div className="text-xs text-slate-400 text-right font-mono">
-              Team: <span className="text-slate-600">{teamLabel}</span>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
 
-        {/* Ops pulse stats — big In flight tile + 3 KPI cards */}
-        <section className="grid grid-cols-12 gap-6">
-          <div className="col-span-12 md:col-span-5">
-            <div
-              className="relative overflow-hidden rounded-2xl bg-white p-6 flex flex-col min-h-[272px] shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]"
-            >
-              <div className="relative flex-1 flex flex-col">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">
-                    In flight
-                  </span>
-                  {liveInvestigationCount > 0 && (
-                    <span className="inline-flex items-center h-7 px-3 rounded-full text-xs font-medium bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
-                      Active
-                    </span>
-                  )}
-                </div>
-                <div className="mt-4 flex items-baseline gap-2.5">
-                  <span className="text-6xl font-semibold tracking-[-0.04em] text-slate-700 dark:text-white font-mono tabular-nums leading-none">
-                    {liveInvestigationCount}
-                  </span>
-                  {(stats?.runsThisWeek ?? 0) > 0 && (
-                    <span className="text-emerald-600 font-mono text-sm font-medium">
-                      / {stats?.runsThisWeek} runs this week
-                    </span>
-                  )}
-                </div>
-                <div className="mt-5 flex items-end gap-1 h-7">
-                  {SPARK_HEIGHTS.map((h, i) => (
-                    <span
-                      key={i}
-                      className={`w-1.5 rounded-sm ${
-                        i >= 5 ? 'bg-emerald-500' : i >= 3 ? 'bg-emerald-400/80' : 'bg-emerald-300/70'
-                      }`}
-                      style={{ height: `${h}%` }}
-                    />
-                  ))}
-                </div>
-                <div className="mt-auto pt-5 flex gap-6 text-xs font-mono text-slate-500">
-                  <span>
-                    <span className="text-emerald-600 font-medium">{runStatusCounts.running}</span>{' '}
-                    running
-                  </span>
-                  <span>
-                    <span className="text-amber-600 font-medium">{runStatusCounts.timeout}</span>{' '}
-                    timeout
-                  </span>
-                  <span>
-                    <span className="text-slate-500 font-medium">{runStatusCounts.failed}</span>{' '}
-                    failed
-                  </span>
-                </div>
-              </div>
+        {/* Ops pulse stats: In flight + 3 KPI cards, one equal-height row (2x2 on phone) */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] flex flex-col">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">In flight</span>
+              {liveInvestigationCount > 0 && (
+                <span className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  Active
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[28px] leading-8 font-semibold tracking-[-0.02em] text-slate-700 dark:text-white tabular-nums">
+                {liveInvestigationCount}
+              </span>
+              {(stats?.runsThisWeek ?? 0) > 0 && (
+                <span className="text-emerald-600 tabular-nums text-xs font-medium">
+                  / {stats?.runsThisWeek} this week
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-slate-500">
+              <span>
+                <span className="text-emerald-600 font-medium">{runStatusCounts.running}</span> running
+              </span>
+              <span>
+                <span className="text-amber-600 font-medium">{runStatusCounts.timeout}</span> timeout
+              </span>
+              <span>
+                <span className="text-slate-500 font-medium">{runStatusCounts.failed}</span> failed
+              </span>
             </div>
           </div>
-          <div className="col-span-12 md:col-span-7 grid grid-cols-3 gap-6">
-            <div className="rounded-2xl bg-white p-6 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
-              <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">
-                Total investigations
-              </div>
-              <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] font-mono tabular-nums text-slate-700 dark:text-white">
-                {stats?.totalInvestigations ?? stats?.totalRuns ?? 0}
-              </div>
+          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
+            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Total investigations</div>
+            <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums text-slate-700 dark:text-white">
+              {stats?.totalInvestigations ?? stats?.totalRuns ?? 0}
             </div>
-            <div className="rounded-2xl bg-white p-6 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
-              <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">
-                Run success
-              </div>
-              <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] font-mono tabular-nums text-slate-700 dark:text-white">
-                {stats?.successRate ?? 0}%
-              </div>
-            </div>
-            <div className="rounded-2xl bg-white p-6 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
-              <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">
-                Avg run MTTD
-              </div>
-              <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] font-mono tabular-nums text-slate-700 dark:text-white">
-                {formatMttd(stats?.avgMttdSeconds)}
-              </div>
-            </div>
+          </div>
+          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
+            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Run success</div>
+            <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums text-slate-700 dark:text-white">{stats?.successRate ?? 0}%</div>
+          </div>
+          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
+            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Avg run MTTD</div>
+            <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums text-slate-700 dark:text-white">{formatMttd(stats?.avgMttdSeconds)}</div>
           </div>
         </section>
 
@@ -382,7 +347,7 @@ export default function TeamDashboardPage() {
                                 </span>
                               )}
                               {thread.turnCount > 1 && <span>{thread.turnCount} turns</span>}
-                              <span className="font-mono tabular-nums">
+                              <span className="tabular-nums">
                                 {formatRelativeTime(thread.latestRun.startedAt)}
                               </span>
                             </div>
@@ -412,7 +377,7 @@ export default function TeamDashboardPage() {
               <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between">
                 <h2 className="text-base font-bold text-slate-700 dark:text-white">Pending Items</h2>
                 {totalPending > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 font-mono tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 tabular-nums">
                     {totalPending}
                   </span>
                 )}
@@ -428,12 +393,12 @@ export default function TeamDashboardPage() {
                       <span className="text-sm font-medium text-slate-900">Config Changes</span>
                     </div>
                     {pending.configChanges > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 font-mono">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 tabular-nums">
                         {pending.configChanges}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-1.5">Awaiting approval</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Awaiting approval</p>
                 </Link>
 
                 <Link
@@ -446,12 +411,12 @@ export default function TeamDashboardPage() {
                       <span className="text-sm font-medium text-slate-900">Knowledge Changes</span>
                     </div>
                     {pending.knowledgeChanges > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100/60 text-emerald-700 font-mono">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100/60 text-emerald-700 tabular-nums">
                         {pending.knowledgeChanges}
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-1.5">Proposed changes</p>
+                  <p className="text-xs text-slate-500 mt-0.5">Proposed changes</p>
                 </Link>
               </div>
             </Panel>

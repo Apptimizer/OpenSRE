@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 import { TopBar } from './TopBar';
-import { TeamSidebar } from './TeamSidebar';
+import { TeamSidebar, adminNavigation } from './TeamSidebar';
 import { useInvestigationLauncher } from './InvestigationLauncherContext';
 import { NewInvestigationDrawer } from '@/components/NewInvestigationDrawer';
 
@@ -40,7 +41,8 @@ function getSidebarCollapsedSnapshot(): boolean {
   }
 }
 
-function ShellInner({ children }: { children: ReactNode }) {
+function ShellInner({ children, variant }: { children: ReactNode; variant: 'team' | 'admin' }) {
+  const isAdmin = variant === 'admin';
   const { isOpen, open, close, onComplete } = useInvestigationLauncher();
   const collapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -60,7 +62,7 @@ function ShellInner({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
+      if (!isAdmin && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
         if (isEditableTarget(e.target)) return;
         e.preventDefault();
         open();
@@ -68,26 +70,38 @@ function ShellInner({ children }: { children: ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, isAdmin]);
 
   const sidebarWidth = collapsed ? 64 : 230;
+  const pathname = usePathname();
+  // The phone drawer belongs to the path it was opened on, so navigating closes it.
+  const [mobileNavPath, setMobileNavPath] = useState<string | null>(null);
+  const mobileNavOpen = mobileNavPath === pathname;
 
   return (
     <>
-      <TopBar sidebarWidth={sidebarWidth} />
+      <TopBar
+        sidebarWidth={sidebarWidth}
+        onOpenMobileNav={() => setMobileNavPath(pathname)}
+        homeHref={isAdmin ? '/admin' : '/team'}
+        showLauncher={!isAdmin}
+      />
       <div className="flex min-h-[calc(100dvh-57px)]">
         <TeamSidebar
           collapsed={collapsed}
           onToggle={() => setCollapsed((c) => !c)}
+          mobileOpen={mobileNavOpen}
+          onMobileClose={() => setMobileNavPath(null)}
+          {...(isAdmin ? { nav: adminNavigation, label: 'organization' } : {})}
         />
         <main className="min-w-0 flex-1">{children}</main>
       </div>
-      <NewInvestigationDrawer open={isOpen} onClose={close} onComplete={onComplete} />
+      {!isAdmin && <NewInvestigationDrawer open={isOpen} onClose={close} onComplete={onComplete} />}
     </>
   );
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, variant = 'team' }: { children: ReactNode; variant?: 'team' | 'admin' }) {
   // Consumes InvestigationLauncherProvider from RootChrome (no nested provider).
-  return <ShellInner>{children}</ShellInner>;
+  return <ShellInner variant={variant}>{children}</ShellInner>;
 }

@@ -7,7 +7,7 @@ type Variant = 'primary' | 'secondary' | 'soft' | 'ghost';
 
 /** applift indigo tint (selection colour) — for secondary emphasis; red stays on the one primary action */
 export const ACCENT_BUTTON =
-  'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300';
+  'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30';
 
 const VARIANT: Record<Variant, string> = {
   primary: 'bg-brand text-white hover:bg-brand-hover',
@@ -27,7 +27,7 @@ export function Button({
     <button
       {...props}
       className={clsx(
-        'inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-bold transition-colors duration-[120ms] ease-[var(--apl-ease)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--apl-neutral-600)] disabled:bg-slate-100 disabled:text-slate-300 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-500',
+        'inline-flex items-center gap-2 h-10 px-4 rounded-xl text-sm font-bold transition-colors duration-[120ms] ease-[var(--apl-ease)] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--apl-neutral-600)] disabled:bg-slate-100 disabled:text-slate-300 disabled:shadow-none dark:disabled:bg-white/10 dark:disabled:text-slate-400',
         VARIANT[variant],
         className,
       )}

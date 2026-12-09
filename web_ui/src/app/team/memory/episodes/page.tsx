@@ -43,7 +43,7 @@ const severityColors: Record<string, string> = {
 };
 
 const NEUTRAL_CHIP =
-  'inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80';
+  'inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80 dark:border-slate-600';
 
 function FilterSectionLabel({ children }: { children: ReactNode }) {
   return (
@@ -115,6 +115,7 @@ export default function EpisodesPage() {
 
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'resolved' | 'unresolved'>('all');
   const [issueTypeFilter, setIssueTypeFilter] = useState(initialIssueType ?? 'all');
@@ -130,9 +131,15 @@ export default function EpisodesPage() {
 
   useEffect(() => {
     fetch('/api/memory/episodes')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`episodes ${r.status}`);
+        return r.json();
+      })
       .then((data) => setEpisodes(data.episodes || []))
-      .catch(() => setEpisodes([]))
+      .catch(() => {
+        setEpisodes([]);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -282,6 +289,17 @@ export default function EpisodesPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700 dark:border-rose-500 dark:bg-rose-900/20 dark:text-rose-400"
+      >
+        Could not load episodes. The memory service may be unavailable; try again in a moment.
+      </div>
+    );
+  }
+
   if (episodes.length === 0) {
     return (
       <EmptyState
@@ -350,7 +368,7 @@ export default function EpisodesPage() {
                   <button
                     type="button"
                     onClick={expandPatterns}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium border border-slate-200/70 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-600 transition"
+                    className="px-2.5 py-1 rounded-full text-xs font-medium border border-slate-200/70 dark:border-slate-600 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-600 transition"
                     aria-label="Show more patterns"
                     title="Show more patterns"
                   >
@@ -415,7 +433,7 @@ export default function EpisodesPage() {
             }
           />
         ) : (
-          <Panel className="rounded-[2.5rem] divide-y divide-slate-100">
+          <Panel className="rounded-2xl divide-y divide-slate-100 dark:divide-slate-700">
             {visibleEpisodes.map((ep) => {
               const expanded = expandedId === ep.episode_id;
               const duration = formatDuration(ep.duration_seconds);
@@ -511,7 +529,7 @@ export default function EpisodesPage() {
                   </button>
 
                   {expanded && (
-                    <div className="mt-4 pt-4 border-t border-slate-100">
+                    <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700">
                       {ep.summary && (
                         <p className="text-sm text-slate-600 mb-3">{ep.summary}</p>
                       )}

@@ -26,7 +26,7 @@ const textareaClass =
   'w-full px-3 py-2 text-sm rounded-xl border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-300';
 
 const NEUTRAL_CHIP =
-  'inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80';
+  'inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80 dark:border-slate-600';
 
 function FilterSectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -37,6 +37,7 @@ function FilterSectionLabel({ children }: { children: React.ReactNode }) {
 export default function StrategiesPage() {
   const [allStrategies, setAllStrategies] = useState<Strategy[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [issueType, setIssueType] = useState('all');
   const [componentKey, setComponentKey] = useState('');
@@ -50,12 +51,18 @@ export default function StrategiesPage() {
   useEffect(() => {
     let cancelled = false;
     fetch('/api/memory/strategies')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`strategies ${r.status}`);
+        return r.json();
+      })
       .then((data) => {
         if (!cancelled) setAllStrategies(data.strategies || []);
       })
       .catch(() => {
-        if (!cancelled) setAllStrategies([]);
+        if (!cancelled) {
+          setAllStrategies([]);
+          setLoadError(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -227,9 +234,20 @@ export default function StrategiesPage() {
       <div className="grid grid-cols-12 gap-10">
         <Skeleton className="col-span-12 lg:col-span-3 h-48 rounded-xl" />
         <div className="col-span-12 lg:col-span-9 space-y-4">
-          <Skeleton className="h-32 w-full rounded-[1.5rem]" />
-          <Skeleton className="h-32 w-full rounded-[1.5rem]" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
         </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700 dark:border-rose-500 dark:bg-rose-900/20 dark:text-rose-400"
+      >
+        Could not load strategies. The memory service may be unavailable; try again in a moment.
       </div>
     );
   }
@@ -342,7 +360,7 @@ export default function StrategiesPage() {
                     return (
                       <div
                         key={strategy.strategy_id}
-                        className={`rounded-[1.5rem] bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-600 shadow-[0_12px_30px_-12px_rgba(15,23,42,0.06)] overflow-hidden ${listRowHoverClass}`}
+                        className={`rounded-2xl bg-white shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] overflow-hidden ${listRowHoverClass}`}
                       >
                         <div className="flex items-center gap-2 p-4">
                           <button
@@ -402,7 +420,7 @@ export default function StrategiesPage() {
                         </div>
 
                         {expanded && (
-                          <div className="px-4 pb-5 border-t border-slate-100">
+                          <div className="px-4 pb-5 border-t border-slate-100 dark:border-slate-700">
                             {editing ? (
                               <div className="pt-4 space-y-3">
                                 <label
@@ -444,7 +462,7 @@ export default function StrategiesPage() {
                                 <div className="pt-4">
                                   <MarkdownFallback content={strategy.strategy_text} bare />
                                 </div>
-                                <div className="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-400 space-y-1">
+                                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 text-xs text-slate-400 space-y-1">
                                   {strategy.generated_at ? (
                                     <p>Generated {new Date(strategy.generated_at).toLocaleString()}</p>
                                   ) : null}

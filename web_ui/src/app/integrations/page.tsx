@@ -1,18 +1,18 @@
-import Link from "next/link";
+import Link from 'next/link';
+import { Button, EmptyState, PageHeader, TeamPageShell } from '@/components/ui-flow';
 
 export default function IntegrationsPage() {
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-4">
-      <h1 className="text-2xl font-semibold text-stone-900 dark:text-white">Integrations</h1>
-      <p className="text-stone-600 dark:text-stone-300">
-        This area was part of the original demo. We’ll reintroduce it once integrations are backed by real config schema and
-        service endpoints.
-      </p>
-      <p className="text-sm text-stone-500">
-        For now, configure your agent behavior via <Link className="underline" href="/team/agents">Team Configuration</Link>.
-      </p>
-    </div>
+    <TeamPageShell header={<PageHeader eyebrow="Integrations" title="Integrations" />}>
+      <EmptyState
+        title="Integrations moved"
+        description="Connect and configure your integrations from the Tools page."
+        action={
+          <Link href="/team/tools">
+            <Button variant="soft">Open Tools</Button>
+          </Link>
+        }
+      />
+    </TeamPageShell>
   );
 }
-
-

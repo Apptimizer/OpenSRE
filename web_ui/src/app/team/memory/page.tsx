@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Search } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/formatRelativeTime';
-import { Panel, Skeleton, listRowHoverClass } from '@/components/ui-flow';
+import { Button, EmptyState, Panel, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 interface IssueTypeCount {
   issue_type: string;
@@ -40,6 +40,18 @@ interface MemoryOverview {
   latest_strategies: LatestStrategy[];
 }
 
+const EMPTY_OVERVIEW: MemoryOverview = {
+  total_episodes: 0,
+  resolved: 0,
+  unresolved: 0,
+  resolution_rate: 0,
+  episodes_this_week: 0,
+  issue_type_counts: [],
+  recent_episodes: [],
+  strategy_count: 0,
+  latest_strategies: [],
+};
+
 const SPARK_HEIGHTS = [30, 45, 35, 60, 50, 90, 75];
 
 function issueTypeTone(issueType?: string | null): string {
@@ -73,14 +85,21 @@ export default function MemoryPage() {
   const router = useRouter();
   const [overview, setOverview] = useState<MemoryOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [issueTypeVisibleCount, setIssueTypeVisibleCount] = useState(ISSUE_TYPE_INITIAL);
 
   useEffect(() => {
     fetch('/api/memory/overview')
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`overview ${r.status}`);
+        return r.json();
+      })
       .then(setOverview)
-      .catch(() => setOverview(null))
+      .catch(() => {
+        setOverview(null);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -107,17 +126,39 @@ export default function MemoryPage() {
     );
   }
 
-  const data = overview ?? {
-    total_episodes: 0,
-    resolved: 0,
-    unresolved: 0,
-    resolution_rate: 0,
-    episodes_this_week: 0,
-    issue_type_counts: [],
-    recent_episodes: [],
-    strategy_count: 0,
-    latest_strategies: [],
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700 dark:border-rose-500 dark:bg-rose-900/20 dark:text-rose-400"
+      >
+        Could not load memory. The memory service may be unavailable; try again in a moment.
+      </div>
+    );
+  }
+
+  // The API can omit or null out list fields (issue_type_counts crashed here); default each one.
+  const data: MemoryOverview = {
+    ...EMPTY_OVERVIEW,
+    ...overview,
+    issue_type_counts: overview?.issue_type_counts ?? [],
+    recent_episodes: overview?.recent_episodes ?? [],
+    latest_strategies: overview?.latest_strategies ?? [],
   };
+
+  if (data.total_episodes === 0 && data.recent_episodes.length === 0 && data.strategy_count === 0) {
+    return (
+      <EmptyState
+        title="No memory yet"
+        description="Every investigation is stored as an episode. Run one to start building memory, then search past incidents and learned playbooks here."
+        action={
+          <Link href="/team/agent-runs">
+            <Button variant="soft">Start investigation</Button>
+          </Link>
+        }
+      />
+    );
+  }
 
   const topPattern = data.issue_type_counts[0];
   const patternCount = data.issue_type_counts.length;
@@ -207,7 +248,7 @@ export default function MemoryPage() {
         <div className="col-span-12 md:col-span-8 grid grid-cols-3 gap-x-10 px-2 content-start">
           <Link
             href="/team/memory/episodes"
-            className="border-t border-slate-200 pt-6 block hover:text-emerald-700 transition-colors"
+            className="border-t border-slate-200 dark:border-slate-600 pt-6 block hover:text-emerald-700 transition-colors"
           >
             <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Resolution</div>
             <div className="mt-4 text-4xl font-medium tracking-tight font-mono tabular-nums text-slate-900">
@@ -217,7 +258,7 @@ export default function MemoryPage() {
           </Link>
           <Link
             href="/team/memory/strategies"
-            className="border-t border-slate-200 pt-6 block hover:text-emerald-700 transition-colors"
+            className="border-t border-slate-200 dark:border-slate-600 pt-6 block hover:text-emerald-700 transition-colors"
           >
             <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Strategies</div>
             <div className="mt-4 text-4xl font-medium tracking-tight font-mono tabular-nums text-slate-900">
@@ -225,7 +266,7 @@ export default function MemoryPage() {
             </div>
             <div className="mt-2 text-xs text-slate-400">playbooks learned</div>
           </Link>
-          <div className="border-t border-slate-200 pt-6">
+          <div className="border-t border-slate-200 dark:border-slate-600 pt-6">
             <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Top pattern</div>
             {topPattern ? (
               <>
@@ -261,13 +302,13 @@ export default function MemoryPage() {
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-          <Panel className="rounded-[2.5rem]">
+          <Panel className="rounded-2xl">
             {data.recent_episodes.length === 0 ? (
               <p className="px-5 py-10 text-sm text-slate-500 text-center">
                 No episodes yet. Run an investigation to start building memory.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
                 {data.recent_episodes.map((ep, idx) => {
                   const services = (ep.services ?? []).filter(Boolean).slice(0, 3);
                   const isFirst = idx === 0;
@@ -278,8 +319,8 @@ export default function MemoryPage() {
                       <Link
                         href={`/team/memory/episodes?episode=${encodeURIComponent(ep.episode_id)}`}
                         className={`block px-5 py-4 ${listRowHoverClass} ${
-                          isFirst ? 'rounded-t-[1.75rem]' : ''
-                        } ${isLast ? 'rounded-b-[1.75rem]' : ''}`}
+                          isFirst ? 'rounded-t-2xl' : ''
+                        } ${isLast ? 'rounded-b-2xl' : ''}`}
                       >
                         <div className="flex items-start gap-3">
                           <ResolutionPill resolved={ep.resolved} />
@@ -308,7 +349,7 @@ export default function MemoryPage() {
                                 {services.map((service) => (
                                   <span
                                     key={service}
-                                    className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80"
+                                    className="inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80 dark:border-slate-600"
                                   >
                                     {service}
                                   </span>
@@ -342,7 +383,7 @@ export default function MemoryPage() {
                     className={`inline-flex items-center h-7 px-2.5 rounded-full text-xs font-medium font-mono transition ${
                       i < 3
                         ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300'
-                        : 'bg-slate-50 text-slate-600 border border-slate-200/80 hover:bg-slate-100'
+                        : 'bg-slate-50 text-slate-600 border border-slate-200/80 dark:border-slate-600 hover:bg-slate-100'
                     }`}
                   >
                     #{row.issue_type} ·{row.count}
@@ -352,7 +393,7 @@ export default function MemoryPage() {
                   <button
                     type="button"
                     onClick={expandIssueTypes}
-                    className="inline-flex items-center h-7 px-2.5 rounded-full text-xs font-medium font-mono border border-slate-200/70 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-600 transition"
+                    className="inline-flex items-center h-7 px-2.5 rounded-full text-xs font-medium font-mono border border-slate-200/70 dark:border-slate-600 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:border-slate-300 hover:text-slate-600 transition"
                     aria-label="Show more issue types"
                     title="Show more issue types"
                   >
@@ -388,7 +429,7 @@ export default function MemoryPage() {
           <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500 mb-4">
             Pattern activity · 14d
           </div>
-          <div className="rounded-[2.5rem] border border-slate-200/70 dark:border-slate-600 p-6 overflow-hidden relative bg-white dark:bg-slate-800">
+          <Panel className="p-6 relative">
             {data.issue_type_counts.length === 0 ? (
               <p className="text-sm text-slate-500">No pattern activity yet.</p>
             ) : (
@@ -415,7 +456,7 @@ export default function MemoryPage() {
                 </div>
               </>
             )}
-          </div>
+          </Panel>
         </div>
 
         <div className="col-span-12 md:col-span-7">
@@ -433,7 +474,7 @@ export default function MemoryPage() {
           {data.latest_strategies.length === 0 ? (
             <p className="text-sm text-slate-500">No strategies generated yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-700">
               {data.latest_strategies.map((st) => (
                 <li key={st.strategy_id} className="py-4 flex gap-5">
                   <div className="flex-1 min-w-0">

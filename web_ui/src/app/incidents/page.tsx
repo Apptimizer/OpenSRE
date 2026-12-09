@@ -1,16 +1,18 @@
-import Link from "next/link";
+import Link from 'next/link';
+import { Button, EmptyState, PageHeader, TeamPageShell } from '@/components/ui-flow';
 
 export default function IncidentsPage() {
   return (
-    <div className="p-8 max-w-4xl mx-auto space-y-4">
-      <h1 className="text-2xl font-semibold text-stone-900 dark:text-white">Incidents</h1>
-      <p className="text-stone-600 dark:text-stone-300">
-        This screen was demo-only and used hardcoded incidents. For the enterprise product we’ll back this with your real
-        incident source (PagerDuty/Jira/ServiceNow/etc) and audit-grade storage.
-      </p>
-      <p className="text-sm text-stone-500">
-        For now, manage live agent config via <Link className="underline" href="/team/agents">Team Configuration</Link>.
-      </p>
-    </div>
+    <TeamPageShell header={<PageHeader eyebrow="Incidents" title="Incidents" />}>
+      <EmptyState
+        title="Incidents are not tracked here yet"
+        description="Each investigation records its incident. Open the investigations list to see them."
+        action={
+          <Link href="/team/agent-runs">
+            <Button variant="soft">View investigations</Button>
+          </Link>
+        }
+      />
+    </TeamPageShell>
   );
 }

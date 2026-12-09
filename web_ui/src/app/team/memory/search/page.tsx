@@ -32,7 +32,7 @@ const EXAMPLE_QUERIES = [
 ];
 
 const NEUTRAL_CHIP =
-  'inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80';
+  'inline-flex items-center h-6 px-2.5 rounded-full text-[11px] font-medium bg-slate-50 text-slate-600 border border-slate-200/80 dark:border-slate-600';
 
 const inputClass =
   'w-full border border-slate-200/70 dark:border-slate-600 rounded-xl bg-white dark:bg-slate-800 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-300';
@@ -60,18 +60,21 @@ export default function MemorySearchPage() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [searchError, setSearchError] = useState(false);
 
   const handleSearch = async (searchQuery?: string) => {
     const q = (searchQuery ?? query).trim();
     if (!q) return;
     setLoading(true);
     setSearched(true);
+    setSearchError(false);
     try {
       const resp = await fetch('/api/memory/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: q }),
       });
+      if (!resp.ok) throw new Error(`search ${resp.status}`);
       const data = await resp.json();
       let hits: SearchResult[] = data.results || [];
       if (issueTypeFilter) {
@@ -81,6 +84,7 @@ export default function MemorySearchPage() {
       setResults(hits);
     } catch {
       setResults([]);
+      setSearchError(true);
     } finally {
       setLoading(false);
     }
@@ -112,7 +116,7 @@ export default function MemorySearchPage() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-      <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-600 p-6">
+      <div className="rounded-2xl bg-white shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] p-6">
         <div className="space-y-5">
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-2">
@@ -136,7 +140,7 @@ export default function MemorySearchPage() {
                   key={example}
                   type="button"
                   onClick={() => setQuery(example)}
-                  className="text-xs px-2.5 py-1 rounded-full border border-slate-200 text-slate-600 hover:border-emerald-300 hover:text-emerald-700 transition"
+                  className="text-xs px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-600 text-slate-600 hover:border-emerald-300 hover:text-emerald-700 transition"
                 >
                   {example}
                 </button>
@@ -172,7 +176,7 @@ export default function MemorySearchPage() {
 
       <div className="space-y-4">
         {!searched && !loading && (
-          <details className="rounded-xl border border-slate-200/60 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
+          <details className="rounded-xl border border-slate-200/60 dark:border-slate-600 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
             <summary className="cursor-pointer font-medium text-slate-600">
               How similarity search works
             </summary>
@@ -188,13 +192,22 @@ export default function MemorySearchPage() {
         {loading && (
           <>
             {[1, 2].map((i) => (
-              <Skeleton key={i} className="h-48 w-full rounded-[1.5rem]" />
+              <Skeleton key={i} className="h-48 w-full rounded-2xl" />
             ))}
           </>
         )}
 
-        {searched && !loading && sortedResults.length === 0 && (
-          <Panel className="rounded-[1.5rem] p-8 text-center shadow-[0_12px_30px_-12px_rgba(15,23,42,0.06)]">
+        {searchError && !loading && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700 dark:border-rose-500 dark:bg-rose-900/20 dark:text-rose-400"
+          >
+            Search failed. The memory service may be unavailable; try again in a moment.
+          </div>
+        )}
+
+        {searched && !loading && !searchError && sortedResults.length === 0 && (
+          <Panel className="rounded-2xl p-8 text-center">
             <p className="text-slate-700 font-medium mb-2">No similar investigations found</p>
             <p className="text-sm text-slate-500 mb-3">
               Try broadening your description or removing the pattern filter.
@@ -217,7 +230,7 @@ export default function MemorySearchPage() {
               return (
                 <div
                   key={r.episode_id}
-                  className={`rounded-[1.5rem] bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-600 p-5 shadow-[0_12px_30px_-12px_rgba(15,23,42,0.06)] ${listRowHoverClass}`}
+                  className={`rounded-2xl bg-white shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] p-5 ${listRowHoverClass}`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <span className="text-2xl font-semibold text-emerald-600 font-mono tabular-nums">
@@ -274,7 +287,7 @@ export default function MemorySearchPage() {
               );
             })}
 
-            <details className="rounded-xl border border-slate-200/60 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
+            <details className="rounded-xl border border-slate-200/60 dark:border-slate-600 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
               <summary className="cursor-pointer font-medium text-slate-600">
                 How similarity search works
               </summary>

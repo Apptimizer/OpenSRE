@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
 import {
-  LayoutTemplate,
   Search,
   Filter,
   Star,
@@ -15,7 +14,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
-import { PageHeader, Button, Skeleton } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, Skeleton, TeamPageShell } from '@/components/ui-flow';
 
 interface Template {
   id: string;
@@ -177,7 +176,7 @@ export default function TemplatesPage() {
   const filteredTemplates = templates;
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
+    <TeamPageShell>
       <PageHeader
         eyebrow="Agent Topology"
         title="Templates"
@@ -258,10 +257,27 @@ export default function TemplatesPage() {
           <Skeleton className="h-28 w-full rounded-xl" />
         </div>
       ) : filteredTemplates.length === 0 ? (
-        <div className="text-center py-12">
-          <LayoutTemplate className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-          <p className="text-slate-600 dark:text-slate-400">No templates found</p>
-        </div>
+        <EmptyState
+          title="No templates found"
+          description={
+            searchQuery || selectedCategory
+              ? 'No templates match this search or category.'
+              : 'Templates published by your org will appear here.'
+          }
+          action={
+            searchQuery || selectedCategory ? (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedCategory('');
+                }}
+              >
+                Clear filters
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredTemplates.map((template) => (
@@ -463,6 +479,6 @@ export default function TemplatesPage() {
           </div>
         </div>
       )}
-    </div>
+    </TeamPageShell>
   );
 }

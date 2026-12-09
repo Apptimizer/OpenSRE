@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { Panel, Skeleton, SuccessCheck } from "@/components/ui-flow";
 
 function GitHubSetupContent() {
   const searchParams = useSearchParams();
@@ -10,59 +11,47 @@ function GitHubSetupContent() {
   const installationId = searchParams.get("installation_id");
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-stone-50 dark:bg-stone-800">
-      <div className="max-w-md w-full bg-white dark:bg-stone-700 rounded-lg shadow-lg p-8 text-center">
+    <div className="min-h-[calc(100dvh-57px)] flex items-center justify-center bg-background px-4 py-8">
+      <Panel className="max-w-md w-full p-8 text-center">
         <div className="mb-6">
-          <div className="w-16 h-16 mx-auto bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center">
-            <svg
-              className="w-8 h-8 text-green-600 dark:text-green-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 13l4 4L19 7"
-              />
-            </svg>
+          <div className="w-16 h-16 mx-auto bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
+            <SuccessCheck className="w-10 h-10 text-green-600 dark:text-green-400" />
           </div>
         </div>
 
-        <h1 className="text-2xl font-bold text-stone-900 dark:text-white mb-2">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-slate-700 dark:text-white mb-2">
           GitHub App {action === "install" ? "Installed" : "Updated"}!
         </h1>
 
         {account && (
-          <p className="text-stone-600 dark:text-stone-300 mb-6">
+          <p className="text-slate-600 dark:text-slate-300 mb-6 break-words">
             Successfully {action === "install" ? "installed on" : "updated for"}{" "}
-            <span className="font-semibold text-stone-900 dark:text-white">
+            <span className="font-semibold text-slate-700 dark:text-white">
               {account}
             </span>
           </p>
         )}
 
-        <div className="bg-forest-light/10 dark:bg-forest/20 rounded-lg p-4 mb-6">
-          <p className="text-forest-dark dark:text-forest-light text-sm">
+        <div className="bg-emerald-50 dark:bg-emerald-500/10 rounded-xl p-4 mb-6">
+          <p className="text-emerald-600 dark:text-emerald-300 text-sm break-words">
             <strong>Next step:</strong> Return to Slack and enter{" "}
-            <code className="bg-forest-light/15 dark:bg-forest/20 px-1 rounded">
+            <code className="bg-emerald-100 dark:bg-emerald-500/20 px-1 rounded">
               {account || "your GitHub org name"}
             </code>{" "}
             in the GitHub configuration modal to complete the setup.
           </p>
         </div>
 
-        <div className="text-sm text-stone-500 dark:text-stone-400">
+        <div className="text-sm text-slate-500 dark:text-slate-400 break-all">
           <p>Installation ID: {installationId || "N/A"}</p>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-stone-200 dark:border-stone-600">
-          <p className="text-xs text-stone-400 dark:text-stone-500">
+        <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-600">
+          <p className="text-xs text-slate-400 dark:text-slate-500">
             You can close this window and return to Slack.
           </p>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }
@@ -71,8 +60,8 @@ export default function GitHubSetupPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-stone-900" />
+        <div className="min-h-[calc(100dvh-57px)] flex items-center justify-center bg-background px-4 py-8">
+          <Skeleton className="h-80 max-w-md w-full rounded-2xl" />
         </div>
       }
     >

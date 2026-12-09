@@ -8,12 +8,12 @@ import {
   Star,
   Users,
   Loader2,
-  Home,
   XCircle,
   Sparkles,
   CheckCircle2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
+import { Button, EmptyState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 
 interface Template {
   id: string;
@@ -48,16 +48,6 @@ const CATEGORIES = [
   { value: 'demo', label: 'Demo' },
 ];
 
-const CATEGORY_ICONS: Record<string, string> = {
-  'incident-response': '🚨',
-  'ci-cd': '🔧',
-  'finops': '💰',
-  'coding': '💻',
-  'data': '🗄️',
-  'observability': '📊',
-  'reliability': '🛡️',
-  'demo': '🎉',
-};
 
 export default function AdminTemplatesPage() {
   const { identity } = useIdentity();
@@ -147,188 +137,166 @@ export default function AdminTemplatesPage() {
     }
   };
 
+  const inputClass =
+    'w-full h-10 px-3 rounded-xl bg-white text-sm text-slate-700 placeholder-slate-400 shadow-[inset_0_0_0_1px_var(--apl-neutral-300)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--apl-neutral-500)] dark:bg-slate-800 dark:text-white dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]';
+
   return (
-    <div className="min-h-screen bg-stone-950">
-      {/* Header */}
-      <div className="bg-stone-900 border-b border-stone-800">
-        <div className="p-6">
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm text-stone-400 mb-4">
-            <button
-              onClick={() => (window.location.href = '/admin')}
-              className="hover:text-stone-200 transition-colors flex items-center gap-1"
-            >
-              <Home className="w-4 h-4" />
-              Admin Dashboard
-            </button>
-            <span>/</span>
-            <span className="text-stone-200">Templates</span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                <LayoutTemplate className="w-8 h-8 text-forest-light" />
-                Template Marketplace
-              </h1>
-              <p className="text-stone-400 mt-2">
-                Browse pre-configured agent systems optimized for specific use cases
-              </p>
-            </div>
-          </div>
-
-          {/* Filters */}
-          <div className="flex gap-4 mt-6">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-stone-400" />
-              <input
-                type="text"
-                placeholder="Search templates..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-stone-700 rounded-lg bg-stone-800 text-white placeholder-stone-500"
-              />
-            </div>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-4 py-2 border border-stone-700 rounded-lg bg-stone-800 text-white"
-            >
-              {CATEGORIES.map((cat) => (
-                <option key={cat.value} value={cat.value}>
-                  {cat.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Message */}
-          {message && (
-            <div
-              className={`mt-4 p-4 rounded-lg border flex items-start gap-3 ${
-                message.type === 'success'
-                  ? 'bg-green-900/20 border-green-800'
-                  : 'bg-red-900/20 border-red-800'
-              }`}
-            >
-              {message.type === 'success' ? (
-                <CheckCircle2 className="w-5 h-5 text-green-400 mt-0.5" />
-              ) : (
-                <XCircle className="w-5 h-5 text-red-400 mt-0.5" />
-              )}
-              <p
-                className={`text-sm ${
-                  message.type === 'success' ? 'text-green-100' : 'text-red-100'
-                }`}
-              >
-                {message.text}
-              </p>
-            </div>
-          )}
+    <TeamPageShell
+      header={
+        <PageHeader
+          eyebrow="Admin"
+          title="Template Marketplace"
+          subtitle="Browse pre-configured agent systems optimized for specific use cases."
+          backHref="/admin"
+          backLabel="Admin Dashboard"
+        />
+      }
+    >
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex-1 relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search templates..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className={`${inputClass} pl-9`}
+          />
         </div>
+        <select
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+          className={`${inputClass} sm:w-56`}
+        >
+          {CATEGORIES.map((cat) => (
+            <option key={cat.value} value={cat.value}>
+              {cat.label}
+            </option>
+          ))}
+        </select>
       </div>
+
+      {/* Message */}
+      {message && (
+        <div
+          className={`p-4 rounded-xl border flex items-start gap-3 ${
+            message.type === 'success'
+              ? 'bg-green-50 border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400'
+              : 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-900/20 dark:border-rose-500 dark:text-rose-400'
+          }`}
+        >
+          {message.type === 'success' ? (
+            <CheckCircle2 className="w-5 h-5 mt-0.5 shrink-0" />
+          ) : (
+            <XCircle className="w-5 h-5 mt-0.5 shrink-0" />
+          )}
+          <p className="text-sm">{message.text}</p>
+        </div>
+      )}
 
       {/* Templates Grid */}
-      <div className="p-6">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Loader2 className="w-8 h-8 animate-spin text-stone-400" />
-          </div>
-        ) : templates.length === 0 ? (
-          <div className="text-center py-12">
-            <LayoutTemplate className="w-16 h-16 text-stone-600 mx-auto mb-4" />
-            <p className="text-stone-400">No templates found</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {templates.map((template) => (
-              <div
-                key={template.id}
-                onClick={() => handlePreview(template.id)}
-                className="bg-stone-900 border border-stone-800 rounded-lg p-6 hover:border-stone-700 hover:shadow-lg transition-all cursor-pointer"
-              >
-                {/* Category Badge */}
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-2xl">{CATEGORY_ICONS[template.category] || '📦'}</span>
-                  <span className="text-xs px-2 py-1 bg-stone-800 text-stone-400 rounded">
-                    {template.category}
-                  </span>
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <Skeleton className="h-48 w-full rounded-2xl" />
+          <Skeleton className="h-48 w-full rounded-2xl" />
+          <Skeleton className="h-48 w-full rounded-2xl" />
+        </div>
+      ) : templates.length === 0 ? (
+        <EmptyState
+          title="No templates found"
+          description="Try a different search or category."
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {templates.map((template) => (
+            <Panel
+              key={template.id}
+              onClick={() => handlePreview(template.id)}
+              className={`p-6 cursor-pointer ${listRowHoverClass}`}
+            >
+              {/* Category Badge */}
+              <div className="flex items-center justify-between mb-4">
+                <span className="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+                  <LayoutTemplate className="w-5 h-5" />
+                </span>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                  {template.category}
+                </span>
+              </div>
+
+              {/* Title */}
+              <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white mb-2">
+                {template.name}
+              </h3>
+
+              {/* Description */}
+              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 line-clamp-3">
+                {template.description}
+              </p>
+
+              {/* Stats */}
+              <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 mb-4">
+                <div className="flex items-center gap-1">
+                  <Users className="w-4 h-4" />
+                  {template.usage_count} teams
                 </div>
-
-                {/* Title */}
-                <h3 className="text-lg font-semibold text-white mb-2">
-                  {template.name}
-                </h3>
-
-                {/* Description */}
-                <p className="text-sm text-stone-400 mb-4 line-clamp-3">
-                  {template.description}
-                </p>
-
-                {/* Stats */}
-                <div className="flex items-center gap-4 text-xs text-stone-500 mb-4">
+                {template.avg_rating && (
                   <div className="flex items-center gap-1">
-                    <Users className="w-4 h-4" />
-                    {template.usage_count} teams
-                  </div>
-                  {template.avg_rating && (
-                    <div className="flex items-center gap-1">
-                      <Star className="w-4 h-4 fill-yellow-500 text-yellow-500" />
-                      {template.avg_rating.toFixed(1)}
-                    </div>
-                  )}
-                  <div className="ml-auto text-stone-600">
-                    v{template.version}
-                  </div>
-                </div>
-
-                {/* Required MCPs */}
-                {template.required_mcps.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {template.required_mcps.slice(0, 3).map((mcp) => (
-                      <span
-                        key={mcp}
-                        className="text-xs px-2 py-1 bg-forest/30 text-forest-light rounded"
-                      >
-                        {mcp}
-                      </span>
-                    ))}
-                    {template.required_mcps.length > 3 && (
-                      <span className="text-xs px-2 py-1 bg-stone-800 text-stone-400 rounded">
-                        +{template.required_mcps.length - 3} more
-                      </span>
-                    )}
+                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                    {template.avg_rating.toFixed(1)}
                   </div>
                 )}
+                <div className="ml-auto text-slate-400">v{template.version}</div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+
+              {/* Required MCPs */}
+              {template.required_mcps.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {template.required_mcps.slice(0, 3).map((mcp) => (
+                    <span
+                      key={mcp}
+                      className="text-xs px-2 py-0.5 rounded-full bg-emerald-100/55 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                    >
+                      {mcp}
+                    </span>
+                  ))}
+                  {template.required_mcps.length > 3 && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                      +{template.required_mcps.length - 3} more
+                    </span>
+                  )}
+                </div>
+              )}
+            </Panel>
+          ))}
+        </div>
+      )}
 
       {/* Preview Modal */}
       {showPreview && selectedTemplate && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
-          <div className="bg-stone-900 border border-stone-700 rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-slate-900/50 flex items-center justify-center p-4 z-50">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedTemplate.name}
+            className="bg-white dark:bg-slate-800 rounded-2xl shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+          >
             {/* Header */}
-            <div className="p-6 border-b border-stone-800 sticky top-0 bg-stone-900 z-10">
-              <div className="flex items-start justify-between">
-                <div className="flex items-start gap-4">
-                  <span className="text-4xl">
-                    {CATEGORY_ICONS[selectedTemplate.category] || '📦'}
-                  </span>
-                  <div>
-                    <h2 className="text-2xl font-bold text-white">
-                      {selectedTemplate.name}
-                    </h2>
-                    <p className="text-sm text-stone-400 mt-1">
-                      {selectedTemplate.category} • v{selectedTemplate.version}
-                    </p>
-                  </div>
+            <div className="p-6 border-b border-slate-200 dark:border-slate-600 sticky top-0 bg-white dark:bg-slate-800 z-10">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                    {selectedTemplate.name}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    {selectedTemplate.category} · v{selectedTemplate.version}
+                  </p>
                 </div>
                 <button
                   onClick={() => setShowPreview(false)}
-                  className="text-stone-400 hover:text-stone-200 transition-colors"
+                  aria-label="Close"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
                 >
                   <XCircle className="w-6 h-6" />
                 </button>
@@ -339,14 +307,14 @@ export default function AdminTemplatesPage() {
             <div className="p-6 space-y-6">
               {/* Description */}
               <div>
-                <h3 className="text-sm font-semibold text-white mb-2">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">
                   Description
                 </h3>
-                <p className="text-stone-300">
+                <p className="text-sm text-slate-600 dark:text-slate-300">
                   {selectedTemplate.description}
                 </p>
                 {selectedTemplate.detailed_description && (
-                  <p className="text-stone-400 mt-2">
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
                     {selectedTemplate.detailed_description}
                   </p>
                 )}
@@ -355,12 +323,12 @@ export default function AdminTemplatesPage() {
               {/* Example Scenarios */}
               {selectedTemplate.example_scenarios.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-semibold text-white mb-2">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">
                     Example Scenarios
                   </h3>
                   <ul className="list-disc list-inside space-y-1">
                     {selectedTemplate.example_scenarios.map((scenario, idx) => (
-                      <li key={idx} className="text-stone-300">
+                      <li key={idx} className="text-sm text-slate-600 dark:text-slate-300">
                         {scenario}
                       </li>
                     ))}
@@ -370,7 +338,7 @@ export default function AdminTemplatesPage() {
 
               {/* Required Integrations */}
               <div>
-                <h3 className="text-sm font-semibold text-white mb-2">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">
                   Required Integrations
                 </h3>
                 {selectedTemplate.required_mcps.length > 0 ? (
@@ -378,20 +346,20 @@ export default function AdminTemplatesPage() {
                     {selectedTemplate.required_mcps.map((mcp) => (
                       <span
                         key={mcp}
-                        className="px-3 py-1 bg-forest/30 text-forest-light rounded-lg text-sm border border-forest/50"
+                        className="px-2.5 py-0.5 rounded-full text-sm bg-emerald-100/55 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
                       >
                         {mcp}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-stone-400 text-sm">No integrations required</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">No integrations required</p>
                 )}
               </div>
 
               {/* Agents */}
               <div>
-                <h3 className="text-sm font-semibold text-white mb-2">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">
                   Agents Included
                 </h3>
                 <div className="space-y-2">
@@ -400,13 +368,11 @@ export default function AdminTemplatesPage() {
                     return (
                       <div
                         key={agentKey}
-                        className="p-3 bg-stone-800/50 rounded-lg border border-stone-700/50"
+                        className="p-3 rounded-xl bg-slate-50 border border-slate-200 dark:bg-slate-900 dark:border-slate-600"
                       >
-                        <p className="font-medium text-white">
-                          {agent.name}
-                        </p>
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">{agent.name}</p>
                         {agent.description && (
-                          <p className="text-xs text-stone-400 mt-1">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             {agent.description}
                           </p>
                         )}
@@ -417,14 +383,14 @@ export default function AdminTemplatesPage() {
               </div>
 
               {/* Stats */}
-              <div className="flex items-center gap-6 text-sm text-stone-400 pt-4 border-t border-stone-800">
+              <div className="flex flex-wrap items-center gap-6 text-sm text-slate-500 dark:text-slate-400 pt-4 border-t border-slate-200 dark:border-slate-600">
                 <div className="flex items-center gap-2">
-                  <Users className="w-5 h-5" />
+                  <Users className="w-4 h-4" />
                   <span>{selectedTemplate.usage_count} teams using this</span>
                 </div>
                 {selectedTemplate.avg_rating && (
                   <div className="flex items-center gap-2">
-                    <Star className="w-5 h-5 fill-yellow-500 text-yellow-500" />
+                    <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
                     <span>{selectedTemplate.avg_rating.toFixed(1)} rating</span>
                   </div>
                 )}
@@ -432,22 +398,19 @@ export default function AdminTemplatesPage() {
             </div>
 
             {/* Footer */}
-            <div className="p-6 border-t border-stone-800 flex justify-between items-center sticky bottom-0 bg-stone-900">
-              <div className="text-sm text-stone-400">
-                <p className="font-medium text-stone-300 mb-1">Apply to Organization</p>
+            <div className="p-6 border-t border-slate-200 dark:border-slate-600 flex flex-wrap gap-4 justify-between items-center sticky bottom-0 bg-white dark:bg-slate-800">
+              <div className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="font-medium text-slate-700 dark:text-slate-200 mb-1">Apply to Organization</p>
                 <p className="text-xs">All teams will inherit this agent configuration</p>
               </div>
               <div className="flex gap-3">
-                <button
-                  onClick={() => setShowPreview(false)}
-                  className="px-4 py-2 text-stone-300 hover:bg-stone-800 rounded-lg transition-colors"
-                >
+                <Button variant="ghost" onClick={() => setShowPreview(false)}>
                   Cancel
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="primary"
                   onClick={() => handleApply(selectedTemplate.id)}
                   disabled={applying}
-                  className="px-6 py-2 bg-forest text-white rounded-lg hover:bg-forest-light/100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   {applying ? (
                     <>
@@ -460,12 +423,12 @@ export default function AdminTemplatesPage() {
                       Apply to Organization
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </TeamPageShell>
   );
 }

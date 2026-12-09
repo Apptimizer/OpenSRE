@@ -46,7 +46,7 @@ describe('RootChrome', () => {
     expect(screen.getByTestId('legacy-sidebar')).toBeInTheDocument();
   });
 
-  it('provides InvestigationLauncher for non-team role', () => {
+  it('uses AppShell for admin role', () => {
     vi.mocked(useIdentity).mockReturnValue({
       identity: {
         role: 'admin',
@@ -66,7 +66,7 @@ describe('RootChrome', () => {
     );
 
     expect(screen.getByTestId('hook-ok')).toHaveTextContent('closed');
-    expect(screen.getByTestId('legacy-sidebar')).toBeInTheDocument();
+    expect(screen.getByTestId('app-shell')).toBeInTheDocument();
   });
 
   it('uses AppShell for team role', () => {

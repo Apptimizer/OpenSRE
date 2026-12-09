@@ -209,6 +209,14 @@
   background-color: color-mix(in srgb, var(--apl-neutral-100) 8%, transparent);
 }
 
+/* Indigo selection tints with no dark:bg- of their own become a translucent indigo on dark surfaces. */
+.dark :is(.bg-emerald-50, .bg-emerald-100, [class*="bg-emerald-50/"], [class*="bg-emerald-100/"]):not([class*="dark:bg-"]) {
+  background-color: color-mix(in srgb, var(--apl-secondary-500) 22%, transparent);
+}
+.dark :is(.hover\:bg-emerald-100:hover, [class*="hover:bg-emerald-100/"]:hover):not([class*="dark:hover:bg-"]) {
+  background-color: color-mix(in srgb, var(--apl-secondary-500) 32%, transparent);
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

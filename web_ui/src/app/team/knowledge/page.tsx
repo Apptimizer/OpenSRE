@@ -23,7 +23,7 @@ import {
 import { TreeSelector, type EffectiveTree, type TreeStats } from '@/components/knowledge/TreeSelector';
 import { CreateTreeModal } from '@/components/knowledge/CreateTreeModal';
 import { UploadDocumentModal } from '@/components/knowledge/UploadDocumentModal';
-import { PageHeader, Button, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
 
 // Lazy load the TreeExplorer since it's heavy
 const TreeExplorer = lazy(() =>
@@ -68,7 +68,7 @@ function KnowledgeTabs({
   proposedCount: number;
 }) {
   const tabClass = (tab: TabType) =>
-    `px-4 py-2 text-sm font-medium rounded-lg transition-all flex items-center gap-2 ${
+    `shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium rounded-lg transition-all flex items-center gap-2 ${
       activeTab === tab
         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
         : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white'
@@ -76,7 +76,7 @@ function KnowledgeTabs({
 
   return (
     <div
-      className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 w-fit"
+      className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 w-fit max-w-full overflow-x-auto"
       role="tablist"
       aria-label="Knowledge sections"
     >
@@ -468,7 +468,24 @@ export default function TeamKnowledgePage() {
       bleed={
         activeTab === 'explorer' ? (
         <>
-          <div className="shrink-0 px-10 py-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200/70">
+          {!treesLoading && effectiveTrees.length === 0 ? (
+            <div className="px-6 sm:px-10 py-6">
+              <div className="max-w-[1240px] mx-auto w-full">
+                <EmptyState
+                  title="No knowledge trees yet"
+                  description="Create a knowledge tree to give your agents searchable team docs, or ask your org admin to set one up."
+                  action={
+                    <Button variant="soft" onClick={() => setShowCreateTreeModal(true)}>
+                      <Plus className="w-4 h-4" />
+                      Create tree
+                    </Button>
+                  }
+                />
+              </div>
+            </div>
+          ) : (
+          <>
+          <div className="shrink-0 px-10 py-4 border-b border-slate-200/70 dark:border-slate-600">
             <div className="max-w-[1240px] mx-auto w-full">
               <TreeSelector
                 trees={effectiveTrees}
@@ -485,7 +502,7 @@ export default function TeamKnowledgePage() {
             {selectedTree ? (
               <Suspense
                 fallback={
-                  <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-800">
+                  <div className="h-full py-16 flex items-center justify-center">
                     <div className="text-center space-y-3 w-48 mx-auto">
                       <Skeleton className="h-8 w-8 rounded-full mx-auto" />
                       <p className="text-slate-500">Loading Tree Explorer...</p>
@@ -496,7 +513,7 @@ export default function TeamKnowledgePage() {
                 <TreeExplorer treeName={selectedTree} />
               </Suspense>
             ) : (
-              <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-800">
+              <div className="h-full py-16 flex items-center justify-center">
                 <div className="text-center">
                   <Layers className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
                   <p className="text-slate-500">Select a tree to explore</p>
@@ -504,6 +521,8 @@ export default function TeamKnowledgePage() {
               </div>
             )}
           </div>
+          </>
+          )}
 
           {showCreateTreeModal && (
             <CreateTreeModal
@@ -546,21 +565,15 @@ export default function TeamKnowledgePage() {
                   </div>
 
                   {filteredDocs.length === 0 ? (
-                    <div className="rounded-[1.5rem] border border-slate-200/70 bg-white dark:bg-slate-800 p-12 text-center">
-                      <BookOpen className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-                      <p className="text-slate-500">No knowledge documents found.</p>
-                      <p className="text-sm text-slate-400 mt-2">
-                        Try the{' '}
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('explorer')}
-                          className="text-slate-600 dark:text-slate-400 hover:underline"
-                        >
-                          Tree Explorer
-                        </button>{' '}
-                        to search the RAPTOR knowledge base.
-                      </p>
-                    </div>
+                    <EmptyState
+                      title="No knowledge documents found"
+                      description="Upload a doc or add an entry, or search the knowledge trees in the Explorer."
+                      action={
+                        <Button variant="soft" onClick={() => setActiveTab('explorer')}>
+                          Open Explorer
+                        </Button>
+                      }
+                    />
                   ) : (
                     <div className="space-y-3">
                       {filteredDocs.map((doc) => (
@@ -628,13 +641,10 @@ export default function TeamKnowledgePage() {
               {activeTab === 'proposed' && (
                 <div className="space-y-4">
                   {proposedChanges.length === 0 ? (
-                    <div className="rounded-[1.5rem] border border-slate-200/70 bg-white dark:bg-slate-800 p-12 text-center">
-                      <Sparkles className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-                      <p className="text-slate-500">No pending AI-proposed changes.</p>
-                      <p className="text-xs text-slate-400 mt-2">
-                        The AI Pipeline will propose knowledge updates based on incident patterns.
-                      </p>
-                    </div>
+                    <EmptyState
+                      title="No proposed changes"
+                      description="The AI pipeline will propose knowledge updates based on incident patterns."
+                    />
                   ) : (
                     proposedChanges.map((change) => (
                       <div

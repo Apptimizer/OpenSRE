@@ -5,7 +5,6 @@ import { useIdentity } from '@/lib/useIdentity';
 import { apiFetch } from '@/lib/apiClient';
 import { isPromptSet, agentPromptPatch } from '@/lib/agentPrompts';
 import {
-  MessageSquareText,
   Save,
   CheckCircle,
   XCircle,
@@ -17,7 +16,7 @@ import {
   Bot,
   AlertTriangle,
 } from 'lucide-react';
-import { Skeleton } from '@/components/ui-flow';
+import { Button, Chip, EmptyState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 
 interface AgentPrompt {
   agent: string;
@@ -227,73 +226,54 @@ export default function TeamPromptsPage() {
     }
   };
 
+  const pageHeader = (
+    <PageHeader
+      eyebrow="Agent Prompts"
+      title="Agent Prompts"
+      subtitle="Customize system prompts for your team's AI agents."
+    />
+  );
+
   if (loading) {
     return (
-      <div className="p-8 flex flex-col items-center justify-center gap-3 max-w-lg mx-auto w-full">
-        <Skeleton className="h-24 w-full rounded-xl" />
-        <Skeleton className="h-32 w-full rounded-xl" />
-      </div>
+      <TeamPageShell header={pageHeader}>
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-24 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-xl" />
+        </div>
+      </TeamPageShell>
     );
   }
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center">
-            <MessageSquareText className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-stone-900 dark:text-white">
-              Agent Prompts
-            </h1>
-            <p className="text-sm text-stone-500">
-              Customize system prompts for your team's AI agents.
-            </p>
-          </div>
-        </div>
-      </div>
-
+    <TeamPageShell header={pageHeader}>
       {/* Message */}
       {message && (
         <div
-          className={`mb-6 p-4 rounded-xl flex items-center gap-3 ${
+          className={`p-4 rounded-xl flex items-center gap-3 ${
             message.type === 'success'
               ? 'bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400'
-              : 'bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-400'
+              : 'bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500 text-rose-700 dark:text-rose-400'
           }`}
         >
-          {message.type === 'success' ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
+          {message.type === 'success' ? <CheckCircle className="w-5 h-5 shrink-0" /> : <XCircle className="w-5 h-5 shrink-0" />}
           {message.text}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-4 mb-6 border-b border-stone-200 dark:border-stone-700">
-        <button
-          onClick={() => setActiveTab('prompts')}
-          className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors ${
-            activeTab === 'prompts'
-              ? 'border-stone-900 dark:border-white text-stone-900 dark:text-white'
-              : 'border-transparent text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'
-          }`}
-        >
+      <div className="flex flex-wrap items-center gap-2">
+        <Chip active={activeTab === 'prompts'} onClick={() => setActiveTab('prompts')}>
           Current Prompts ({prompts.length})
-        </button>
-        <button
+        </Chip>
+        <Chip
+          active={activeTab === 'proposed'}
           onClick={() => setActiveTab('proposed')}
-          className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
-            activeTab === 'proposed'
-              ? 'border-stone-900 dark:border-white text-stone-900 dark:text-white'
-              : 'border-transparent text-stone-500 hover:text-stone-700 dark:hover:text-stone-300'
-          }`}
+          className="inline-flex items-center gap-1.5"
         >
-          <Sparkles className="w-4 h-4" />
+          <Sparkles className="w-3.5 h-3.5" />
           AI Proposed ({proposedChanges.length})
-          {proposedChanges.length > 0 && (
-            <span className="w-2 h-2 rounded-full bg-stone-500 animate-pulse" />
-          )}
-        </button>
+        </Chip>
       </div>
 
       {activeTab === 'prompts' && (
@@ -303,81 +283,73 @@ export default function TeamPromptsPage() {
             const isEditing = editingAgent === prompt.agent;
 
             return (
-              <div
-                key={prompt.agent}
-                className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl overflow-hidden"
-              >
+              <Panel key={prompt.agent}>
                 <div
-                  className="p-4 cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-800/50"
+                  className={`p-4 cursor-pointer ${listRowHoverClass}`}
                   onClick={() => setExpandedAgent(isExpanded ? null : prompt.agent)}
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-stone-100 dark:bg-stone-700 text-stone-600">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                         <Bot className="w-5 h-5" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-stone-900 dark:text-white">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-slate-700 dark:text-white">
                             {prompt.displayName}
                           </span>
                           {prompt.isCustom ? (
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-400">
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                               Customized
                             </span>
                           ) : prompt.inheritedFrom === 'org' ? (
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400">
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">
                               Inherited from Org
                             </span>
                           ) : prompt.systemPrompt ? (
-                            <span className="text-xs px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-700 text-stone-500">
+                            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400">
                               Default
                             </span>
                           ) : null}
                         </div>
-                        <p className="text-sm text-stone-500">{prompt.description}</p>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{prompt.description}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {isExpanded ? (
-                        <ChevronDown className="w-5 h-5 text-stone-400" />
-                      ) : (
-                        <ChevronRight className="w-5 h-5 text-stone-400" />
-                      )}
-                    </div>
+                    {isExpanded ? (
+                      <ChevronDown className="w-5 h-5 shrink-0 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="w-5 h-5 shrink-0 text-slate-400" />
+                    )}
                   </div>
                 </div>
 
                 {isExpanded && (
-                  <div className="border-t border-stone-200 dark:border-stone-700 p-4 bg-stone-50 dark:bg-stone-900">
+                  <div className="border-t border-slate-200 dark:border-slate-600 p-4 bg-slate-50 dark:bg-slate-900">
                     {isEditing ? (
                       <div className="space-y-4">
                         <div>
-                          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-2">
+                          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
                             System Prompt
                           </label>
                           <textarea
                             value={editedPrompt}
                             onChange={(e) => setEditedPrompt(e.target.value)}
                             rows={10}
-                            className="w-full px-3 py-2 rounded-lg border border-stone-200 dark:border-stone-600 bg-white dark:bg-stone-800 font-mono text-sm"
+                            className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-mono text-sm"
                             placeholder="Enter custom system prompt..."
                           />
-                          <p className="text-xs text-stone-500 mt-1">
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                             This text is appended to Claude Code&apos;s built-in instructions, not replacing them.
                           </p>
                         </div>
-                        <div className="flex items-center justify-between">
-                          <button
-                            onClick={() => setEditingAgent(null)}
-                            className="px-4 py-2 text-sm text-stone-600 dark:text-stone-400"
-                          >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <Button variant="ghost" onClick={() => setEditingAgent(null)}>
                             Cancel
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="soft"
                             onClick={() => handleSave(prompt.agent)}
                             disabled={saving === prompt.agent}
-                            className="flex items-center gap-2 px-4 py-2 bg-emerald-100/50 text-emerald-700 rounded-lg hover:bg-emerald-100/80 disabled:opacity-50"
                           >
                             {saving === prompt.agent ? (
                               <span className="live-dot w-2 h-2 rounded-full shrink-0" aria-hidden />
@@ -385,54 +357,53 @@ export default function TeamPromptsPage() {
                               <Save className="w-4 h-4" />
                             )}
                             Save Prompt
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-4">
-                        <div>
-                          <div className="flex items-center justify-between mb-2">
-                            <label className="text-sm font-medium text-stone-700 dark:text-stone-300">
-                              System Prompt
-                            </label>
-                            <div className="flex items-center gap-2">
-                              {prompt.isCustom && (
-                                <button
-                                  onClick={() => handleReset(prompt.agent)}
-                                  disabled={saving === prompt.agent}
-                                  className="flex items-center gap-1 px-3 py-1 text-xs text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white"
-                                >
-                                  <RotateCcw className="w-3 h-3" />
-                                  Reset to Default
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleEdit(prompt.agent, prompt.systemPrompt)}
-                                className="flex items-center gap-1 px-3 py-1 text-xs bg-stone-100 dark:bg-stone-700 rounded-lg hover:bg-stone-200 dark:hover:bg-stone-700"
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            System Prompt
+                          </label>
+                          <div className="flex items-center gap-2">
+                            {prompt.isCustom && (
+                              <Button
+                                variant="ghost"
+                                className="h-8 px-3 text-xs"
+                                onClick={() => handleReset(prompt.agent)}
+                                disabled={saving === prompt.agent}
                               >
-                                <Edit3 className="w-3 h-3" />
-                                Edit
-                              </button>
-                            </div>
-                          </div>
-                          <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-600 rounded-lg p-3 font-mono text-sm text-stone-700 dark:text-stone-300 max-h-64 overflow-y-auto">
-                            {prompt.systemPrompt || (
-                              <span className="text-stone-400 italic">No prompt configured</span>
+                                <RotateCcw className="w-3 h-3" />
+                                Reset to Default
+                              </Button>
                             )}
+                            <Button
+                              className="h-8 px-3 text-xs"
+                              onClick={() => handleEdit(prompt.agent, prompt.systemPrompt)}
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              Edit
+                            </Button>
                           </div>
-                          {prompt.inheritedFrom === 'org' && !prompt.isCustom && (
-                            <div className="mt-2 p-2 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-lg">
-                              <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                                ✓ Using org-level default. Customize this prompt to override for your team only.
-                              </p>
-                            </div>
+                        </div>
+                        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg p-3 font-mono text-sm text-slate-700 dark:text-slate-300 max-h-64 overflow-y-auto whitespace-pre-wrap break-words">
+                          {prompt.systemPrompt || (
+                            <span className="text-slate-400 italic">No prompt configured</span>
                           )}
                         </div>
+                        {prompt.inheritedFrom === 'org' && !prompt.isCustom && (
+                          <div className="mt-2 p-2 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/40 rounded-lg">
+                            <p className="text-xs text-emerald-600 dark:text-emerald-300">
+                              Using org-level default. Customize this prompt to override for your team only.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 )}
-              </div>
+              </Panel>
             );
           })}
         </div>
@@ -441,78 +412,64 @@ export default function TeamPromptsPage() {
       {activeTab === 'proposed' && (
         <div className="space-y-4">
           {proposedChanges.length === 0 ? (
-            <div className="bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-xl p-12 text-center">
-              <Sparkles className="w-12 h-12 mx-auto text-stone-300 dark:text-stone-600 mb-4" />
-              <p className="text-stone-500">No pending AI-proposed prompt changes.</p>
-              <p className="text-xs text-stone-400 mt-2">
-                The AI Pipeline will propose prompt improvements based on incident patterns.
-              </p>
-            </div>
+            <EmptyState
+              title="No pending AI-proposed prompt changes."
+              description="The AI Pipeline will propose prompt improvements based on incident patterns."
+            />
           ) : (
             proposedChanges.map((change) => {
               return (
-                <div
-                  key={change.id}
-                  className="bg-stone-50 dark:bg-stone-700/50 border border-stone-200 dark:border-stone-600 rounded-xl p-5"
-                >
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-stone-100 dark:bg-stone-700 text-stone-600">
+                <Panel key={change.id} className="p-5">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-4">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                         <Sparkles className="w-5 h-5" />
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-700 text-stone-600 dark:text-stone-400">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
                             Prompt Update
                           </span>
-                          <span className="font-medium text-stone-900 dark:text-white">
+                          <span className="font-semibold text-slate-700 dark:text-white">
                             {change.agent}
                           </span>
                         </div>
-                        <p className="text-sm text-stone-600 dark:text-stone-400">{change.reason}</p>
+                        <p className="text-sm text-slate-600 dark:text-slate-400">{change.reason}</p>
                         {change.learnedFrom && (
-                          <p className="text-xs text-stone-500 mt-1">
+                          <p className="text-xs text-slate-500 mt-1">
                             Learned from: {change.learnedFrom}
                           </p>
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleReject(change.id)}
-                        className="px-3 py-1.5 text-sm border border-stone-300 dark:border-stone-600 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        onClick={() => handleApprove(change.id)}
-                        className="px-3 py-1.5 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700"
-                      >
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button onClick={() => handleReject(change.id)}>Reject</Button>
+                      <Button variant="primary" onClick={() => handleApprove(change.id)}>
                         Approve
-                      </button>
+                      </Button>
                     </div>
                   </div>
 
                   {/* Diff View */}
-                  <div className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-600 rounded-lg overflow-hidden">
+                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden">
                     {change.currentPrompt && (
-                      <div className="p-3 border-b border-stone-200 dark:border-stone-600 bg-rose-50 dark:bg-rose-900/10">
-                        <div className="text-xs text-rose-600 mb-1">- Current</div>
-                        <pre className="text-xs text-stone-700 dark:text-stone-300 whitespace-pre-wrap font-mono max-h-32 overflow-y-auto">
+                      <div className="p-3 border-b border-slate-200 dark:border-slate-600 bg-rose-50 dark:bg-rose-900/10">
+                        <div className="text-xs text-rose-600 dark:text-rose-400 mb-1">- Current</div>
+                        <pre className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words font-mono max-h-32 overflow-y-auto">
                           {change.currentPrompt.slice(0, 500)}
                           {change.currentPrompt.length > 500 && '...'}
                         </pre>
                       </div>
                     )}
                     <div className="p-3 bg-green-50 dark:bg-green-900/10">
-                      <div className="text-xs text-green-600 mb-1">+ Proposed</div>
-                      <pre className="text-xs text-stone-700 dark:text-stone-300 whitespace-pre-wrap font-mono max-h-32 overflow-y-auto">
+                      <div className="text-xs text-green-600 dark:text-green-400 mb-1">+ Proposed</div>
+                      <pre className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words font-mono max-h-32 overflow-y-auto">
                         {change.proposedPrompt.slice(0, 500)}
                         {change.proposedPrompt.length > 500 && '...'}
                       </pre>
                     </div>
                   </div>
-                </div>
+                </Panel>
               );
             })
           )}
@@ -520,22 +477,21 @@ export default function TeamPromptsPage() {
       )}
 
       {/* Info */}
-      <div className="mt-8 p-4 bg-stone-50 dark:bg-stone-700/50 border border-stone-200 dark:border-stone-600 rounded-xl">
+      <Panel className="p-4">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-stone-500 mt-0.5 flex-shrink-0" />
+          <AlertTriangle className="w-5 h-5 text-slate-400 mt-0.5 shrink-0" />
           <div>
-            <p className="text-sm text-stone-800 dark:text-stone-200 font-medium">
+            <p className="text-sm text-slate-700 dark:text-white font-semibold">
               About Custom Prompts
             </p>
-            <p className="text-sm text-stone-600 dark:text-stone-400 mt-1">
-              Custom prompts override the default system prompts for your team's agents. 
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Custom prompts override the default system prompts for your team's agents.
               AI Pipeline may suggest improvements based on patterns learned from your incidents.
               Use "Reset to Default" to revert to org-level defaults.
             </p>
           </div>
         </div>
-      </div>
-    </div>
+      </Panel>
+    </TeamPageShell>
   );
 }
-

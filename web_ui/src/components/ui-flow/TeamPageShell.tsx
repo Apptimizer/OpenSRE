@@ -4,7 +4,7 @@ import { clsx } from 'clsx';
 import type { ReactNode } from 'react';
 
 /** Canonical team-console column — keeps H1 left edge at 214px (collapsed sidebar). */
-export const TEAM_PAGE_COLUMN = 'max-w-[1240px] mx-auto px-10 w-full';
+export const TEAM_PAGE_COLUMN = 'max-w-[1240px] mx-auto px-5 md:px-10 w-full';
 
 type Variant = 'standard' | 'fixedHeader' | 'conversation';
 
