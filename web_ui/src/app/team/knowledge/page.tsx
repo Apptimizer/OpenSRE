@@ -75,8 +75,9 @@ function KnowledgeTabs({
     }`;
 
   return (
+    <div className="-mx-5 px-5 md:mx-0 md:px-0 overflow-x-auto [scrollbar-width:none]">
     <div
-      className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 w-fit max-w-full overflow-x-auto"
+      className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 w-fit"
       role="tablist"
       aria-label="Knowledge sections"
     >
@@ -97,6 +98,7 @@ function KnowledgeTabs({
           </span>
         )}
       </button>
+    </div>
     </div>
   );
 }

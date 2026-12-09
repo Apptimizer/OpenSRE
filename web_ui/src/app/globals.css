@@ -199,10 +199,10 @@
   color: var(--apl-success-400);
 }
 /* Light neutral tints with no dark:bg- of their own become a faint lift on the dark surface. */
-.dark :is(.bg-slate-50, .bg-stone-50, [class*="bg-slate-50/"], [class*="bg-stone-50/"]):not([class*="dark:bg-"]) {
+.dark :is(.bg-slate-50, .bg-stone-50, [class^="bg-slate-50/"], [class*=" bg-slate-50/"], [class^="bg-stone-50/"], [class*=" bg-stone-50/"]):not([class*="dark:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-neutral-100) 4%, transparent);
 }
-.dark :is(.bg-slate-100, .bg-stone-100, [class*="bg-slate-100/"], [class*="bg-stone-100/"]):not([class*="dark:bg-"]) {
+.dark :is(.bg-slate-100, .bg-stone-100, [class^="bg-slate-100/"], [class*=" bg-slate-100/"], [class^="bg-stone-100/"], [class*=" bg-stone-100/"]):not([class*="dark:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-neutral-100) 8%, transparent);
 }
 .dark :is(.hover\:bg-slate-50, .hover\:bg-stone-50, .hover\:bg-slate-100, .hover\:bg-stone-100):hover:not([class*="dark:hover:bg-"]) {
@@ -210,11 +210,17 @@
 }
 
 /* Indigo selection tints with no dark:bg- of their own become a translucent indigo on dark surfaces. */
-.dark :is(.bg-emerald-50, .bg-emerald-100, [class*="bg-emerald-50/"], [class*="bg-emerald-100/"]):not([class*="dark:bg-"]) {
+.dark :is(.bg-emerald-50, .bg-emerald-100, [class^="bg-emerald-50/"], [class*=" bg-emerald-50/"], [class^="bg-emerald-100/"], [class*=" bg-emerald-100/"]):not([class*="dark:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-secondary-500) 22%, transparent);
 }
 .dark :is(.hover\:bg-emerald-100:hover, [class*="hover:bg-emerald-100/"]:hover):not([class*="dark:hover:bg-"]) {
   background-color: color-mix(in srgb, var(--apl-secondary-500) 32%, transparent);
+}
+
+/* Light neutral borders with no dark:border- of their own read as bright outlines on dark surfaces. */
+.dark :is(.border-slate-100, .border-slate-200, .border-slate-300, [class^="border-slate-200/"], [class*=" border-slate-200/"],
+          [class^="border-slate-100/"], [class*=" border-slate-100/"]):not([class*="dark:border-"]) {
+  border-color: var(--apl-neutral-600);
 }
 
 body {

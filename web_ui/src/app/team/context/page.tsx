@@ -14,7 +14,6 @@ import {
   TEAM_CONTEXT_HARD_CAP,
 } from '@/lib/teamContext';
 import {
-  ScrollText,
   Plus,
   Save,
   CheckCircle,
@@ -26,7 +25,7 @@ import {
   Pencil,
   AlertTriangle,
 } from 'lucide-react';
-import { PageHeader, Button, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, Skeleton, TeamPageShell } from '@/components/ui-flow';
 
 type PageMode = 'view' | 'edit';
 
@@ -65,9 +64,6 @@ function hasContent(sections: TeamContextSection[]): boolean {
 
 const cardClass =
   'bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden';
-
-const ghostBtnClass =
-  'inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13.5px] font-medium border border-slate-200/70 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 hover:bg-slate-50 transition';
 
 export default function TeamContextPage() {
   const { identity } = useIdentity();
@@ -306,30 +302,29 @@ export default function TeamContextPage() {
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
       ) : sections.length === 0 ? (
-        <div className="text-center py-16 border border-dashed border-slate-300 dark:border-slate-600 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-          <ScrollText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <p className="text-slate-600 dark:text-slate-400 mb-1">No sections yet</p>
-          <p className="text-slate-500 text-sm mb-6">
-            Add custom sections or start from the suggested template
-          </p>
-          <div className="flex justify-center gap-2">
-            <button type="button" onClick={addSection} className={ghostBtnClass}>
-              <Plus className="w-4 h-4" />
-              Add section
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSections(applyStarterTemplate());
-                setMode('edit');
-              }}
-              className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full text-[13.5px] font-medium bg-emerald-100/50 text-emerald-700 hover:bg-emerald-100/80 transition"
-            >
-              <LayoutTemplate className="w-4 h-4" />
-              Use starter template
-            </button>
-          </div>
-        </div>
+        <EmptyState
+          title="No sections yet"
+          description="Add custom sections or start from the suggested template"
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button type="button" variant="secondary" onClick={addSection}>
+                <Plus className="w-4 h-4" />
+                Add section
+              </Button>
+              <Button
+                type="button"
+                variant="soft"
+                onClick={() => {
+                  setSections(applyStarterTemplate());
+                  setMode('edit');
+                }}
+              >
+                <LayoutTemplate className="w-4 h-4" />
+                Use starter template
+              </Button>
+            </div>
+          }
+        />
       ) : mode === 'view' ? (
         <div className={`${cardClass} p-6`}>
           {renderedPreview ? (

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
-import { PageHeader, TeamPageShell, Chip, Skeleton } from '@/components/ui-flow';
+import { PageHeader, TeamPageShell, Chip, Skeleton, Panel, StatusDot, listRowHoverClass } from '@/components/ui-flow';
 import { Eye, EyeOff, Check, X, AlertTriangle, Settings, Network, Code, Bot, Sparkles, ExternalLink, LayoutTemplate, Plus, Trash2, ToggleLeft, ToggleRight, Server, Zap, Brain, Wrench, Users, Loader2, CheckCircle, XCircle } from 'lucide-react';
 
 interface AgentConfig {
@@ -197,6 +197,22 @@ function AgentNode({
       </div>
     </button>
   );
+}
+
+// Phone list order for the topology: depth-first from the roots so sub-agents sit under their parent.
+function topologyRows(g: { nodes: { id: string; level: number }[]; edges: { from: string; to: string }[] }) {
+  const kids = (id: string) => g.edges.filter(e => e.from === id).map(e => e.to);
+  const rows: { id: string; depth: number; subCount: number }[] = [];
+  const seen = new Set<string>();
+  const walk = (id: string, depth: number) => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    rows.push({ id, depth, subCount: kids(id).length });
+    kids(id).forEach(k => walk(k, depth + 1));
+  };
+  g.nodes.filter(n => n.level === 0).forEach(n => walk(n.id, 0));
+  g.nodes.forEach(n => walk(n.id, 0));
+  return rows;
 }
 
 export default function AdminConfigPage() {
@@ -912,7 +928,7 @@ export default function AdminConfigPage() {
                 <div className="relative">
                   <button
                     onClick={() => setShowAgentTypeMenu(!showAgentTypeMenu)}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-all"
                   >
                     <span className="text-lg leading-none">+</span>
                     Add Agent
@@ -979,8 +995,37 @@ export default function AdminConfigPage() {
             {/* Visual Mode - Topology */}
             {agentViewMode === 'visual' && (
               <div className="flex flex-col lg:flex-row gap-4 lg:min-h-[600px]">
+                {/* Phone: the canvas is unreadable at 390px, so list the same nodes instead. */}
+                <Panel as="ul" className="md:hidden divide-y divide-slate-100 dark:divide-slate-700">
+                  {topologyRows(graphLayout).map(({ id, depth, subCount }) => {
+                    const agent = effectiveConfig.agents[id];
+                    if (!agent) return null;
+                    const enabled = agent.enabled !== false;
+                    const select = () => { setSelectedAgentId(id); setAgentDraft(agent); };
+                    return (
+                      <li
+                        key={id}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selectedAgentId === id}
+                        onClick={select}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(); } }}
+                        className={`flex items-center gap-3 py-3 pr-4 cursor-pointer ${listRowHoverClass} ${selectedAgentId === id ? 'bg-slate-50 dark:bg-slate-700' : ''}`}
+                        style={{ paddingLeft: 16 + depth * 20 }}
+                      >
+                        <Bot className="w-4 h-4 shrink-0 text-slate-500 dark:text-slate-400" />
+                        <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-900 dark:text-white">{agent.name || id}</span>
+                        {id === effectiveConfig?.entrance_agent && (
+                          <Chip active tabIndex={-1} className="h-6! px-2! text-[11px]! pointer-events-none">Entrance</Chip>
+                        )}
+                        {subCount > 0 && <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{subCount} sub-agent{subCount === 1 ? '' : 's'}</span>}
+                        <StatusDot tone={enabled ? 'live' : 'idle'} label={enabled ? 'Enabled' : 'Disabled'} />
+                      </li>
+                    );
+                  })}
+                </Panel>
                 {/* Left: Topology Canvas */}
-                <div ref={setTopoEl} className="lg:flex-1 h-[360px] md:h-[500px] lg:h-auto lg:min-h-[500px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden relative">
+                <div ref={setTopoEl} className="hidden md:block lg:flex-1 h-[360px] md:h-[500px] lg:h-auto lg:min-h-[500px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden relative">
                   <div className="absolute inset-0">
                     <div className="relative" style={{ width: (graphLayout.bounds?.maxX ?? 0) + 150, height: (graphLayout.bounds?.maxY ?? 0) + 120, transform: `translate(${topoFit.x}px, ${topoFit.y}px) scale(${topoFit.z})`, transformOrigin: '0 0' }}>
                       {/* Connection Lines (SVG) */}
@@ -1521,7 +1566,7 @@ export default function AdminConfigPage() {
                                                   }
                                                 });
                                               }}
-                                              className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors group bg-brand text-white hover:bg-brand-hover"
+                                              className="flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors group bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
                                               title={`Click to remove (${toolCount} tools)`}
                                             >
                                               <Server className="w-4 h-4" />
@@ -1661,8 +1706,8 @@ export default function AdminConfigPage() {
                                               }}
                                               className={`flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg transition-colors group ${
                                                 isRemote
-                                                  ? 'bg-brand text-white hover:bg-brand-hover'
-                                                  : 'bg-brand text-white hover:bg-brand-hover'
+                                                  ? 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30'
+                                                  : 'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30'
                                               }`}
                                               title={isRemote ? 'Remote A2A Agent - Click to remove' : 'Local Agent - Click to remove'}
                                             >
@@ -1741,7 +1786,7 @@ export default function AdminConfigPage() {
                         <button
                           onClick={saveAgentConfig}
                           disabled={saving}
-                          className="w-full px-4 py-2 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+                          className="w-full px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
                         >
                           {saving ? 'Saving...' : 'Save Changes'}
                         </button>
@@ -1870,7 +1915,7 @@ export default function AdminConfigPage() {
               <h2 className="text-lg font-semibold text-slate-900 dark:text-white">MCP Servers</h2>
               <button
                 onClick={() => setShowAddMcpModal(true)}
-                className="flex items-center gap-2 px-4 py-2.5 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-all"
+                className="flex items-center gap-2 px-4 py-2.5 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-all"
               >
                 <Plus className="w-4 h-4" />
                 Add MCP Server
@@ -2235,7 +2280,7 @@ export default function AdminConfigPage() {
               <button
                 onClick={saveIntegrationConfig}
                 disabled={saving}
-                className="px-4 py-2 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+                className="px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
               >
                 {saving ? 'Saving...' : 'Save Configuration'}
               </button>
@@ -2284,7 +2329,7 @@ export default function AdminConfigPage() {
               <button
                 onClick={handleCreateAgent}
                 disabled={saving || !newAgentId.trim()}
-                className="px-4 py-2 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+                className="px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
               >
                 {saving ? 'Creating...' : 'Create Agent'}
               </button>
@@ -2672,7 +2717,7 @@ export default function AdminConfigPage() {
                       }
                     }}
                     disabled={!newRemoteAgent.id || !newRemoteAgent.name || !newRemoteAgent.url || saving}
-                    className="px-4 py-2 text-sm bg-brand text-white rounded-lg hover:bg-brand-hover disabled:opacity-50"
+                    className="px-4 py-2 text-sm rounded-lg bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 disabled:opacity-50"
                   >
                     {saving ? (
                       <span className="flex items-center gap-2">
@@ -2779,7 +2824,7 @@ export default function AdminConfigPage() {
               <button
                 onClick={handleCreateMcp}
                 disabled={saving || !newMcpForm.name.trim() || !newMcpForm.command.trim()}
-                className="flex items-center gap-2 px-4 py-2 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
                 {saving ? 'Adding...' : 'Add MCP Server'}

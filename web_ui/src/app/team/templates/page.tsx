@@ -226,8 +226,8 @@ export default function TemplatesPage() {
         )}
 
         {/* Filters */}
-        <div className="flex gap-4 mt-6">
-          <div className="flex-1 relative">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-6">
+          <div className="flex-1 min-w-0 relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
               type="text"

@@ -115,7 +115,7 @@ export default function MemorySearchPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <div className="space-y-6">
       <div className="rounded-2xl bg-white shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] p-6">
         <div className="space-y-5">
           <div>
@@ -176,7 +176,7 @@ export default function MemorySearchPage() {
 
       <div className="space-y-4">
         {!searched && !loading && (
-          <details className="rounded-xl border border-slate-200/60 dark:border-slate-600 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
+          <details className="rounded-xl border border-slate-200/60 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-800/50 px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
             <summary className="cursor-pointer font-medium text-slate-600">
               How similarity search works
             </summary>
@@ -287,7 +287,7 @@ export default function MemorySearchPage() {
               );
             })}
 
-            <details className="rounded-xl border border-slate-200/60 dark:border-slate-600 bg-slate-50/50 px-4 py-3 text-sm text-slate-500">
+            <details className="rounded-xl border border-slate-200/60 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-800/50 px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
               <summary className="cursor-pointer font-medium text-slate-600">
                 How similarity search works
               </summary>

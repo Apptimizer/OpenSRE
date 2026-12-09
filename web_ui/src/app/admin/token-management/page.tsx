@@ -5,6 +5,7 @@ import { apiFetch } from '@/lib/apiClient';
 import { defaultOrgId } from '@/lib/defaultOrgId';
 import { useIdentity } from '@/lib/useIdentity';
 import { useEffect, useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
 import {
   Copy,
   RefreshCcw,
@@ -273,7 +274,7 @@ export default function TokenManagementPage() {
             subtitle="Manage authentication tokens across all teams"
             actions={
               <Button
-                variant="primary"
+                variant="soft"
                 onClick={() => {
                   setIssueModalOpen(true);
                   setIssueStep(1);
@@ -303,39 +304,10 @@ export default function TokenManagementPage() {
 
         {/* Token Health Overview */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Panel className="p-5">
-            <div className="flex items-center gap-2 text-green-600 dark:text-green-400 mb-2">
-              <CheckCircle className="w-5 h-5" />
-              <span className="text-sm font-medium">Active Tokens</span>
-            </div>
-            <div className="text-3xl font-bold text-slate-900 dark:text-white">{health.active}</div>
-          </Panel>
-
-          <Panel className="p-5">
-            <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 mb-2">
-              <Clock className="w-5 h-5" />
-              <span className="text-sm font-medium">Expiring Soon</span>
-            </div>
-            <div className="text-3xl font-bold text-slate-900 dark:text-white">{health.expiring}</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">&lt; 7 days</p>
-          </Panel>
-
-          <Panel className="p-5">
-            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 mb-2">
-              <AlertCircle className="w-5 h-5" />
-              <span className="text-sm font-medium">Unused</span>
-            </div>
-            <div className="text-3xl font-bold text-slate-900 dark:text-white">{health.unused}</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Never used</p>
-          </Panel>
-
-          <Panel className="p-5">
-            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 mb-2">
-              <XCircle className="w-5 h-5" />
-              <span className="text-sm font-medium">Revoked</span>
-            </div>
-            <div className="text-3xl font-bold text-slate-900 dark:text-white">{health.revoked}</div>
-          </Panel>
+          <Kpi label="Active tokens" value={health.active} icon={CheckCircle} />
+          <Kpi label="Expiring soon" value={health.expiring} icon={Clock} tone="text-amber-600 dark:text-amber-400" note="< 7 days" />
+          <Kpi label="Unused" value={health.unused} icon={AlertCircle} note="Never used" />
+          <Kpi label="Revoked" value={health.revoked} icon={XCircle} tone="text-rose-600 dark:text-rose-400" />
         </div>
 
         {/* Filters */}
@@ -417,7 +389,50 @@ export default function TokenManagementPage() {
             description={statusFilter !== 'all' || teamFilter !== 'all' || searchQuery ? 'Try adjusting your filters.' : 'Issue your first token to get started.'}
           />
         ) : (
-        <Panel>
+        <>
+        <ul className="md:hidden space-y-3">
+          {filteredTokens.map((token) => (
+            <li key={token.token_id}>
+              <Panel className="p-4">
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select token ${token.token_id}`}
+                    checked={selectedTokens.has(token.token_id)}
+                    onChange={(e) => {
+                      const newSelected = new Set(selectedTokens);
+                      if (e.target.checked) newSelected.add(token.token_id);
+                      else newSelected.delete(token.token_id);
+                      setSelectedTokens(newSelected);
+                    }}
+                    className={`${checkboxClass} mt-1`}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <button
+                      onClick={() => {
+                        setSelectedToken(token);
+                        setTokenDetailsModalOpen(true);
+                      }}
+                      title={token.token_id}
+                      className="block max-w-full truncate font-mono text-sm text-emerald-600 dark:text-emerald-300 hover:underline"
+                    >
+                      {token.token_id}
+                    </button>
+                    <div className="mt-1 text-sm text-slate-900 dark:text-slate-100 truncate">{token.team_name || token.team_node_id}</div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      {getStatusBadge(token.status)}
+                      <span>Expires {token.expires_at ? formatDate(token.expires_at) : 'never'}</span>
+                    </div>
+                  </div>
+                  <button aria-label="Token actions" className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
+                    <MoreVertical className="w-4 h-4 text-slate-500" />
+                  </button>
+                </div>
+              </Panel>
+            </li>
+          ))}
+        </ul>
+        <Panel className="hidden md:block">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-slate-50 dark:bg-slate-700/50 border-b border-slate-200 dark:border-slate-600">
@@ -493,6 +508,7 @@ export default function TokenManagementPage() {
             </table>
           </div>
         </Panel>
+        </>
         )}
 
         {/* Issue Token Modal */}
@@ -602,7 +618,7 @@ export default function TokenManagementPage() {
                 )}
                 {!issuedTokenSecret ? (
                   <Button
-                    variant="primary"
+                    variant="soft"
                     onClick={handleIssueToken}
                     disabled={issueStep === 1 && !issueTeamId}
                   >
@@ -610,7 +626,7 @@ export default function TokenManagementPage() {
                   </Button>
                 ) : (
                   <Button
-                    variant="primary"
+                    variant="soft"
                     onClick={() => setIssueModalOpen(false)}
                     disabled={!tokenSavedConfirmed}
                   >
@@ -680,5 +696,18 @@ export default function TokenManagementPage() {
         )}
       </TeamPageShell>
     </RequireRole>
+  );
+}
+
+function Kpi({ label, value, icon: Icon, tone, note }: { label: string; value: number; icon?: LucideIcon; tone?: string; note?: string }) {
+  return (
+    <Panel className="p-5">
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
+        {Icon && <Icon className="w-4 h-4 text-slate-400" />}
+      </div>
+      <div className={`mt-2 text-2xl font-semibold tabular-nums ${value > 0 && tone ? tone : 'text-slate-900 dark:text-white'}`}>{value}</div>
+      {note && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{note}</p>}
+    </Panel>
   );
 }

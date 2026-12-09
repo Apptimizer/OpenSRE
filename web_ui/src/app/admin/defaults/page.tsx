@@ -378,7 +378,7 @@ export default function OrgDefaultsPage() {
                             <Button variant="ghost" onClick={() => setEditingAgent(null)}>
                               Cancel
                             </Button>
-                            <Button variant="primary" onClick={() => handleSavePrompt(agent)} disabled={saving}>
+                            <Button variant="soft" onClick={() => handleSavePrompt(agent)} disabled={saving}>
                               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                               Save Default
                             </Button>
@@ -563,7 +563,7 @@ export default function OrgDefaultsPage() {
                     <Button variant="ghost" onClick={() => setShowAddMcp(false)}>
                       Cancel
                     </Button>
-                    <Button variant="primary" onClick={handleAddMcp} disabled={saving}>
+                    <Button variant="soft" onClick={handleAddMcp} disabled={saving}>
                       {saving ? 'Adding...' : 'Add MCP'}
                     </Button>
                   </div>

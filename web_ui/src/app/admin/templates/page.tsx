@@ -408,7 +408,7 @@ export default function AdminTemplatesPage() {
                   Cancel
                 </Button>
                 <Button
-                  variant="primary"
+                  variant="soft"
                   onClick={() => handleApply(selectedTemplate.id)}
                   disabled={applying}
                 >

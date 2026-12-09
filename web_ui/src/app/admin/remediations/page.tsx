@@ -177,10 +177,10 @@ export default function RemediationsPage() {
     );
   }
 
-  const stat = (value: number, label: string, valueCls: string) => (
-    <Panel className="p-4">
-      <div className={`text-2xl font-semibold ${valueCls}`}>{value}</div>
-      <div className="text-sm text-slate-500 dark:text-slate-400">{label}</div>
+  const stat = (value: number, label: string, tone?: string) => (
+    <Panel className="p-5">
+      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</div>
+      <div className={`mt-2 text-2xl font-semibold tabular-nums ${value > 0 && tone ? tone : 'text-slate-900 dark:text-white'}`}>{value}</div>
     </Panel>
   );
   const labelCls = 'block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1';
@@ -189,9 +189,9 @@ export default function RemediationsPage() {
     <TeamPageShell header={pageHeader}>
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {stat(pendingCount, 'Pending Approval', 'text-emerald-600 dark:text-emerald-300')}
+        {stat(pendingCount, 'Pending approval', 'text-amber-600 dark:text-amber-400')}
         {stat(remediations.filter(r => r.status === 'executed').length, 'Executed', 'text-green-600 dark:text-green-400')}
-        {stat(remediations.filter(r => r.status === 'rejected').length, 'Rejected', 'text-slate-700 dark:text-white')}
+        {stat(remediations.filter(r => r.status === 'rejected').length, 'Rejected')}
         {stat(remediations.filter(r => r.status === 'failed').length, 'Failed', 'text-rose-600 dark:text-rose-400')}
       </div>
 
@@ -283,7 +283,7 @@ export default function RemediationsPage() {
 
                 <div className="flex sm:flex-col gap-2 shrink-0">
                   {rem.status === 'pending' && (
-                    <Button variant="primary" onClick={() => setSelectedRemediation(rem)}>
+                    <Button variant="soft" onClick={() => setSelectedRemediation(rem)}>
                       Review
                     </Button>
                   )}
@@ -385,7 +385,7 @@ export default function RemediationsPage() {
                 {reviewing ? 'Processing...' : 'Reject'}
               </Button>
               <Button
-                variant="primary"
+                variant="soft"
                 onClick={() => handleReview('approve')}
                 disabled={reviewing}
               >

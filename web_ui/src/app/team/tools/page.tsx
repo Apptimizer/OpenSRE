@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
-import { PageHeader, Button, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, Skeleton, TeamPageShell } from '@/components/ui-flow';
 import {
   Server,
   Plus,
@@ -781,7 +781,6 @@ export default function TeamToolsPage() {
   if (loading) {
     return (
       <TeamPageShell
-        variant="fixedHeader"
         header={<Skeleton className="h-16 w-64 rounded-xl" />}
       >
         <Skeleton className="h-48 w-full rounded-xl" />
@@ -1000,7 +999,6 @@ export default function TeamToolsPage() {
   return (
     <>
     <TeamPageShell
-      variant="fixedHeader"
       header={
         <>
           <PageHeader
@@ -1090,6 +1088,18 @@ export default function TeamToolsPage() {
         })()}
 
         {/* Custom Servers Section */}
+        {customServers.length === 0 && (
+          <EmptyState
+            title="No MCP servers yet"
+            description="Add a custom MCP server to give your agents more tools."
+            action={
+              <Button variant="soft" onClick={() => setShowAddCustomModal(true)}>
+                <Plus className="w-4 h-4" />
+                Add Custom
+              </Button>
+            }
+          />
+        )}
         {(enabledServers.length > 0 || disabledServers.length > 0) && (() => {
           const filteredServers = [...enabledServers, ...disabledServers].filter(item =>
             item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||

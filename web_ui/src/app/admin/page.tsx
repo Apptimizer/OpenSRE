@@ -282,10 +282,10 @@ export default function AdminHomePage() {
   };
 
   const statCards = [
-    { label: 'Total Teams', value: stats?.totalTeams || 0, Icon: Users },
-    { label: 'Active Teams (7d)', value: stats?.activeTeams || 0, Icon: Activity },
-    { label: 'Agent Runs (30d)', value: stats?.totalRuns || 0, Icon: Bot },
-    { label: 'Success Rate', value: `${stats?.successRate || 0}%`, Icon: TrendingUp },
+    { label: 'Total teams', value: stats?.totalTeams || 0, Icon: Users },
+    { label: 'Active teams (7d)', value: stats?.activeTeams || 0, Icon: Activity },
+    { label: 'Agent runs (30d)', value: stats?.totalRuns || 0, Icon: Bot },
+    { label: 'Success rate', value: `${stats?.successRate || 0}%`, Icon: TrendingUp },
   ];
 
   const sectionTitle = 'text-lg font-semibold text-slate-700 dark:text-white';
@@ -334,38 +334,34 @@ export default function AdminHomePage() {
         {/* Organization Overview Stats */}
         <section>
           <h2 className={clsx(sectionTitle, 'mb-4')}>Organization Overview</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {statCards.map(({ label, value, Icon }) => (
               <Panel key={label} className="p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm text-slate-500 dark:text-slate-400">{label}</div>
-                    <div className="text-3xl font-semibold text-slate-700 dark:text-white mt-1">{value}</div>
-                  </div>
-                  <Icon className="w-8 h-8 text-slate-300 dark:text-slate-500 shrink-0" />
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
+                  <Icon className="w-4 h-4 text-slate-400 shrink-0" />
                 </div>
+                <div className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{value}</div>
               </Panel>
             ))}
 
-            <Panel className="p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm text-slate-500 dark:text-slate-400">MTTD (Agent Run Duration)</div>
-                  {stats?.durationPercentiles ? (
-                    <div>
-                      <div className="text-3xl font-semibold text-slate-700 dark:text-white mt-1">
-                        {stats.durationPercentiles.p50}s
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        P50 | P95: {stats.durationPercentiles.p95}s | P99: {stats.durationPercentiles.p99}s
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-3xl font-semibold text-slate-300 dark:text-slate-500 mt-1">-</div>
-                  )}
-                </div>
-                <Clock className="w-8 h-8 text-emerald-500 shrink-0" />
+            <Panel className="p-5 col-span-2 lg:col-span-1">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">MTTD (agent run duration)</span>
+                <Clock className="w-4 h-4 text-slate-400 shrink-0" />
               </div>
+              {stats?.durationPercentiles ? (
+                <>
+                  <div className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {stats.durationPercentiles.p50}s
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    P50 | P95: {stats.durationPercentiles.p95}s | P99: {stats.durationPercentiles.p99}s
+                  </div>
+                </>
+              ) : (
+                <div className="mt-2 text-2xl font-semibold text-slate-400 dark:text-slate-500">-</div>
+              )}
             </Panel>
           </div>
         </section>

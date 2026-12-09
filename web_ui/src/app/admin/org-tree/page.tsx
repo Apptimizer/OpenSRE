@@ -381,7 +381,7 @@ export default function OrgTreePage() {
             subtitle={`Manage teams and hierarchy for ${orgId}`}
             actions={
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="primary" onClick={() => { setNewNodeParent(''); setAddNodeOpen(true); }}>
+                <Button variant="soft" onClick={() => { setNewNodeParent(''); setAddNodeOpen(true); }}>
                   <Plus className="w-4 h-4" /> Add Node
                 </Button>
                 <Button variant="secondary" onClick={loadNodes} disabled={loading}>
@@ -471,7 +471,7 @@ export default function OrgTreePage() {
 
                 <div className="grid grid-cols-2 gap-2 pt-2 [&>button]:justify-center">
                   <Button
-                    variant="primary"
+                    variant="soft"
                     onClick={() => openAddNodeWithParent(selectedNode.node_id)}
                   >
                     <Plus className="w-4 h-4" /> Add Child
@@ -551,7 +551,7 @@ export default function OrgTreePage() {
                 Cancel
               </Button>
               <Button
-                variant="primary"
+                variant="soft"
                 onClick={handleCreateNode}
               >
                 Create Node
@@ -602,7 +602,7 @@ export default function OrgTreePage() {
                 Cancel
               </Button>
               <Button
-                variant="primary"
+                variant="soft"
                 onClick={handleSaveEdit}
               >
                 Save Changes
@@ -637,7 +637,7 @@ export default function OrgTreePage() {
                 Close
               </Button>
               <Button
-                variant="primary"
+                variant="soft"
                 onClick={saveConfig}
               >
                 Save Config
@@ -650,7 +650,7 @@ export default function OrgTreePage() {
         <Modal isOpen={tokensOpen} onClose={() => setTokensOpen(false)} title={`Tokens: ${selectedNode?.node_id}`}>
           <div className="space-y-4">
             <Button
-              variant="primary"
+              variant="soft"
               className="w-full justify-center"
               onClick={issueToken}
             >
@@ -709,7 +709,7 @@ export default function OrgTreePage() {
           </div>
           <div className="flex justify-end mt-4">
             <Button
-              variant="primary"
+              variant="soft"
               onClick={() => setIssuedToken(null)}
             >
               Done

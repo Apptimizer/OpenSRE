@@ -349,11 +349,15 @@ export default function SSOSettingsPage() {
             <label className={labelClass}>
               Client Secret
             </label>
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              {config?.has_client_secret
-                ? 'SSO_CLIENT_SECRET detected on config-service'
-                : 'SSO_CLIENT_SECRET not detected. Set it on config-service (not in this form).'}
-            </p>
+            {config?.has_client_secret ? (
+              <p className="text-sm text-slate-600 dark:text-slate-300">SSO_CLIENT_SECRET detected on config-service</p>
+            ) : (
+              <Panel className="p-4 !bg-amber-50 dark:!bg-amber-900/20 border border-amber-200 dark:border-amber-500/40">
+                <p className="text-sm text-amber-800 dark:text-amber-200">
+                  <span className="font-semibold">SSO_CLIENT_SECRET not detected.</span> Set it on config-service (not in this form).
+                </p>
+              </Panel>
+            )}
           </div>
 
           {/* Admin Group */}
@@ -416,7 +420,7 @@ export default function SSOSettingsPage() {
             {testing ? 'Testing...' : 'Test Connection'}
           </Button>
 
-          <Button variant="primary" onClick={handleSave} disabled={saving || !clientId}>
+          <Button variant="soft" onClick={handleSave} disabled={saving || !clientId}>
             <Save className="w-4 h-4" />
             {saving ? 'Saving...' : 'Save Configuration'}
           </Button>

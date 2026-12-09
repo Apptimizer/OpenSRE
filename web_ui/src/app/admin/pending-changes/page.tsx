@@ -275,7 +275,7 @@ export default function PendingChangesPage() {
                       />
                       <div className="flex flex-wrap gap-3">
                         <Button
-                          variant="primary"
+                          variant="soft"
                           onClick={() => handleReview(change.id, 'approve')}
                           disabled={reviewingId === change.id}
                         >

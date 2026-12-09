@@ -233,7 +233,7 @@ export default function AuditPage() {
               <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh
             </Button>
-            <Button variant="primary" onClick={exportCSV}>
+            <Button variant="soft" onClick={exportCSV}>
               <Download className="w-4 h-4" />
               Export CSV
             </Button>

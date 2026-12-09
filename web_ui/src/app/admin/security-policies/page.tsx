@@ -93,7 +93,7 @@ export default function SecurityPoliciesPage() {
             <Button onClick={loadPolicies} disabled={policiesLoading} aria-label="Reload policies">
               <RefreshCcw className={`w-4 h-4 ${policiesLoading ? 'animate-spin' : ''}`} />
             </Button>
-            <Button variant="primary" onClick={savePolicies} disabled={policiesSaving || !policies}>
+            <Button variant="soft" onClick={savePolicies} disabled={policiesSaving || !policies}>
               <Save className="w-4 h-4" />
               {policiesSaving ? 'Saving...' : 'Save Policies'}
             </Button>

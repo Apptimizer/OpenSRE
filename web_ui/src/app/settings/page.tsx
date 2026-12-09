@@ -615,7 +615,7 @@ export default function SettingsPage() {
       <div className="flex flex-col md:flex-row gap-6 md:gap-8">
         {/* Sidebar: horizontal scrollable chip row on phone, vertical list from md */}
         <div className="md:w-64 md:flex-shrink-0 min-w-0">
-          <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-1 px-1 pb-1 md:pb-0">
+          <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible [scrollbar-width:none] -mx-5 px-5 md:mx-0 md:px-0 pb-1 md:pb-0">
             {filteredTabs.map((tab) => (
             <button
                 key={tab.id}
