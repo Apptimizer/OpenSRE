@@ -16,9 +16,13 @@ ARG BKT_VERSION=0.28.2
 ARG GH_VERSION=2.96.0
 # Split downloads so flaky networks can resume from cached layers; curl retries on transient failures.
 RUN apt-get update && \
-    apt-get install -y curl unzip && \
+    apt-get install -y curl unzip git && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
+# git push/clone over HTTPS authenticate through gh, which reads GITHUB_TOKEN/GH_TOKEN.
+RUN git config --system credential.https://github.com.helper '!gh auth git-credential' && \
+    git config --system user.name "OpenSRE" && \
+    git config --system user.email "opensre@users.noreply.github.com"
 RUN KUBECTL_ARCH=$([ "$TARGETARCH" = "arm64" ] && echo arm64 || echo amd64) && \
     curl -fSL --retry 5 --retry-delay 5 --retry-all-errors \
       -LO "https://dl.k8s.io/release/$(curl -fsSL --retry 5 https://dl.k8s.io/release/stable.txt)/bin/linux/${KUBECTL_ARCH}/kubectl" && \
