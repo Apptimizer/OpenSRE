@@ -44,7 +44,8 @@ import {
   HelpCircle,
   LogOut
 } from 'lucide-react';
-import { PageHeader, TeamPageShell } from '@/components/ui-flow';
+import { ErrorState, PageHeader, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
 
 // Tab type
 type SettingsTab =
@@ -202,6 +203,7 @@ export default function SettingsPage() {
     trigger_overrides: { [key: string]: string };
   }>({ default_destinations: [], trigger_overrides: {} });
   const [outputConfigLoading, setOutputConfigLoading] = useState(false);
+  const [outputConfigError, setOutputConfigError] = useState<string | null>(null);
   const [showAddDestination, setShowAddDestination] = useState(false);
   const [newDestinationType, setNewDestinationType] = useState('slack');
   const [newDestinationConfig, setNewDestinationConfig] = useState({ channel_name: '', channel_id: '' });
@@ -253,6 +255,12 @@ export default function SettingsPage() {
   const [newRoutingValue, setNewRoutingValue] = useState('');
 
   const isAdmin = identity?.role === 'admin';
+  const orgDefaultsNote =
+    isAdmin && !identity?.team_node_id ? (
+      <p className="text-sm text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 rounded-lg px-4 py-3">
+        You&apos;re signed in as an admin, so changes here update the org defaults that every team inherits.
+      </p>
+    ) : null;
   const canWrite = identity?.can_write ?? false;
 
   // Theme toggle
@@ -311,18 +319,33 @@ export default function SettingsPage() {
     }
   };
 
+  const fetchOutputConfig = async () => {
+    const res = await apiFetch('/api/v1/team/output-config');
+    if (!res.ok) throw await responseError(res);
+    const data = await res.json();
+    return {
+      default_destinations: data.default_destinations ?? [],
+      trigger_overrides: data.trigger_overrides ?? {},
+    };
+  };
+  const loadOutputConfig = () =>
+    fetchOutputConfig().then(
+      (config) => {
+        setOutputConfig(config);
+        setOutputConfigError(null);
+      },
+      (e: unknown) => {
+        console.error('Failed to load output config', e);
+        setOutputConfigError(e instanceof Error ? e.message : 'Request failed');
+      },
+    );
+
   // Load output config on mount
   useEffect(() => {
-    const loadOutputConfig = async () => {
-      try {
-        const res = await apiFetch('/api/v1/team/output-config');
-        const data = await res.json();
-        setOutputConfig(data);
-      } catch (e) {
-        console.error('Failed to load output config', e);
-      }
-    };
-    loadOutputConfig();
+    fetchOutputConfig().then(setOutputConfig, (e: unknown) => {
+      console.error('Failed to load output config', e);
+      setOutputConfigError(e instanceof Error ? e.message : 'Request failed');
+    });
   }, []);
 
   // Save output config
@@ -334,13 +357,16 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(outputConfig),
       });
-      if (!res.ok) throw new Error('Failed to update');
+      if (!res.ok) throw await responseError(res);
       const data = await res.json();
-      setOutputConfig(data);
+      setOutputConfig({
+        default_destinations: data.default_destinations ?? [],
+        trigger_overrides: data.trigger_overrides ?? {},
+      });
       alert('Output configuration saved successfully!');
     } catch (e: any) {
       console.error('Failed to save output config', e);
-      alert('Failed to save output configuration');
+      alert(`Failed to save output configuration: ${e?.message || 'Request failed'}`);
     } finally {
       setOutputConfigLoading(false);
     }
@@ -505,11 +531,11 @@ export default function SettingsPage() {
         body: JSON.stringify(patch),
       });
 
-      if (!res.ok) throw new Error('Failed to save');
+      if (!res.ok) throw await responseError(res);
       alert('Feature configuration saved! Click "Apply Changes" to update scheduled jobs.');
     } catch (e: any) {
       console.error('Failed to save feature configs', e);
-      alert('Failed to save feature configuration');
+      alert(`Failed to save feature configuration: ${e?.message || 'Request failed'}`);
     } finally {
       setFeaturesSaving(false);
     }
@@ -900,8 +926,16 @@ export default function SettingsPage() {
           )}
 
           {/* Delivery & Notifications Tab */}
-          {activeTab === 'notifications' && (
+          {activeTab === 'notifications' && outputConfigError && (
+            <ErrorState
+              title="Couldn't load delivery settings"
+              message={outputConfigError}
+              onRetry={loadOutputConfig}
+            />
+          )}
+          {activeTab === 'notifications' && !outputConfigError && (
             <div className="space-y-6">
+              {orgDefaultsNote}
               <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-6">
                   <div>
@@ -1204,6 +1238,7 @@ export default function SettingsPage() {
           {/* Features Tab - AI Pipeline & Dependency Discovery */}
           {activeTab === 'features' && (
             <div className="space-y-6">
+              {orgDefaultsNote}
               {/* AI Pipeline Section */}
               <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
