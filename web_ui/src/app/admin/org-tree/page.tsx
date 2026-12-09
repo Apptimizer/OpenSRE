@@ -6,7 +6,8 @@ import { apiFetch } from '@/lib/apiClient';
 import { defaultOrgId } from '@/lib/defaultOrgId';
 import { useIdentity } from '@/lib/useIdentity';
 import { RefreshCcw, Plus, X, ChevronRight, Settings, Key, Edit2 } from 'lucide-react';
-import { Button, EmptyState, PageHeader, Panel, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { Button, EmptyState, ErrorState, PageHeader, Panel, Skeleton, TeamPageShell } from '@/components/ui-flow';
 
 // Types
 interface OrgNode {
@@ -148,6 +149,7 @@ export default function OrgTreePage() {
   const [nodes, setNodes] = useState<OrgNode[]>([]);
   const [tree, setTree] = useState<OrgNode[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   // Selected node panel
@@ -184,9 +186,10 @@ export default function OrgTreePage() {
     if (!orgId) return; // Wait for identity to load
     setLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const res = await apiFetch(`/api/admin/orgs/${orgId}/nodes`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+      if (!res.ok) throw await responseError(res);
       const data = await res.json();
       setNodes(data);
       const built = buildTree(data);
@@ -194,7 +197,7 @@ export default function OrgTreePage() {
       // Default to the root so the details panel is never empty.
       setSelectedNode((prev) => prev ?? built[0] ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -395,9 +398,9 @@ export default function OrgTreePage() {
           />
         }
       >
-        {error && (
+        {(error || (loadError && tree.length > 0)) && (
           <div role="alert" className="text-sm text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500 rounded-xl p-4 break-words">
-            {error}
+            {error || `Refresh failed: ${loadError}`}
           </div>
         )}
 
@@ -428,6 +431,8 @@ export default function OrgTreePage() {
                   <Skeleton className="h-10 w-48 ml-8 rounded-xl" />
                   <Skeleton className="h-10 w-48 ml-8 rounded-xl" />
                 </div>
+              ) : loadError ? (
+                <ErrorState title="Couldn't load the org tree" message={loadError} onRetry={loadNodes} />
               ) : (
                 <EmptyState title="No nodes found" description="Create your first node!" />
               )

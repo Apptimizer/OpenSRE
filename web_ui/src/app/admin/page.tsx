@@ -26,9 +26,10 @@ import {
   Code,
   RefreshCw,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { responseError } from '@/lib/responseError';
 import { clsx } from 'clsx';
-import { PageHeader, Panel, StatCard, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
+import { ErrorState, PageHeader, Panel, StatCard, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 
 interface DurationPercentiles {
   p50: number;
@@ -96,6 +97,7 @@ export default function AdminHomePage() {
   const [pending, setPending] = useState<PendingItems>({ remediations: 0, configChanges: 0, expiringTokens: 0 });
   const [services, setServices] = useState<ServiceHealth[]>([]);
   const [integrations, setIntegrations] = useState<IntegrationHealth[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Admin users use localStorage-only onboarding (no team-scoped prefs API).
   const {
@@ -112,20 +114,24 @@ export default function AdminHomePage() {
     }
   }, [shouldShowWelcome]);
 
-  useEffect(() => {
+  const loadDashboard = useCallback(() => {
     if (!identity?.org_id) return;
+    // Stats and activity are the primary loads; their failure must not read as an empty org.
+    const fail = (err: unknown) => setLoadError(err instanceof Error ? err.message : String(err));
 
     // Fetch org-wide stats
-    fetch(`/api/admin/orgs/${identity.org_id}/stats`)
-      .then(res => res.ok ? res.json() : null)
+    const statsLoad = fetch(`/api/admin/orgs/${identity.org_id}/stats`)
+      .then(async res => { if (!res.ok) throw await responseError(res); return res.json(); })
       .then(data => data && setStats(data))
-      .catch(err => console.error('Failed to load stats:', err));
+      .catch(err => { console.error('Failed to load stats:', err); fail(err); throw err; });
 
     // Fetch recent activity
-    fetch(`/api/admin/orgs/${identity.org_id}/activity?limit=10`)
-      .then(res => res.ok ? res.json() : null)
+    const activityLoad = fetch(`/api/admin/orgs/${identity.org_id}/activity?limit=10`)
+      .then(async res => { if (!res.ok) throw await responseError(res); return res.json(); })
       .then(data => data && setActivities(data.activities || []))
-      .catch(err => console.error('Failed to load activity:', err));
+      .catch(err => { console.error('Failed to load activity:', err); fail(err); throw err; });
+    // Cleared only once both primary loads succeed (no synchronous reset inside the effect).
+    Promise.all([statsLoad, activityLoad]).then(() => setLoadError(null), () => {});
 
     // Fetch pending items
     fetch(`/api/admin/orgs/${identity.org_id}/pending`)
@@ -149,6 +155,10 @@ export default function AdminHomePage() {
       })
       .catch(err => console.error('Failed to load health:', err));
   }, [identity?.org_id]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
   // Helper to map integration names to icons
   const getIntegrationIcon = (name: string) => {
@@ -331,6 +341,10 @@ export default function AdminHomePage() {
           </div>
         )}
 
+        {loadError && !stats ? (
+          <ErrorState title="Couldn't load the dashboard" message={loadError} onRetry={loadDashboard} />
+        ) : (
+        <>
         {/* Organization Overview Stats */}
         <section>
           <h2 className={clsx(sectionTitle, 'mb-4')}>Organization Overview</h2>
@@ -618,6 +632,8 @@ export default function AdminHomePage() {
             ))}
           </div>
         </section>
+        </>
+        )}
       </TeamPageShell>
     </RequireRole>
   );

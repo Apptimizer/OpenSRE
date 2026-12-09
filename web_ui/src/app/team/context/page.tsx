@@ -25,7 +25,8 @@ import {
   Pencil,
   AlertTriangle,
 } from 'lucide-react';
-import { PageHeader, Button, EmptyState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, ErrorState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
 
 type PageMode = 'view' | 'edit';
 
@@ -72,6 +73,7 @@ export default function TeamContextPage() {
   const [sections, setSections] = useState<TeamContextSection[]>([]);
   const [mode, setMode] = useState<PageMode>('edit');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showTemplateConfirm, setShowTemplateConfirm] = useState(false);
@@ -93,12 +95,13 @@ export default function TeamContextPage() {
         const parsed = parseTeamContextSections(data);
         setSections(parsed);
         setMode(hasContent(parsed) ? 'view' : 'edit');
+        setLoadError(null);
       } else {
-        setMessage({ type: 'error', text: `Failed to load config (${res.status})` });
+        setLoadError((await responseError(res)).message);
       }
     } catch (e) {
       console.error('Failed to load team context:', e);
-      setMessage({ type: 'error', text: 'Failed to load team context' });
+      setLoadError(e instanceof Error ? e.message : 'Failed to load team context');
     } finally {
       setLoading(false);
     }
@@ -197,7 +200,8 @@ export default function TeamContextPage() {
           title="Team Context"
           subtitle="Operating facts injected into every investigation's system prompt"
           actions={
-            mode === 'view' ? (
+            // No editing over a config we failed to read: saving would overwrite it with nothing.
+            loadError ? null : mode === 'view' ? (
               <Button type="button" onClick={() => setMode('edit')}>
                 <Pencil className="w-4 h-4" />
                 Edit
@@ -301,6 +305,8 @@ export default function TeamContextPage() {
           <Skeleton className="h-24 w-full rounded-xl" />
           <Skeleton className="h-24 w-full rounded-xl" />
         </div>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load team context" message={loadError} onRetry={loadConfig} />
       ) : sections.length === 0 ? (
         <EmptyState
           title="No sections yet"

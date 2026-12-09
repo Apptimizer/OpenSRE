@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
-import { PageHeader, Button, EmptyState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, ErrorState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
 import {
   Server,
   Plus,
@@ -91,6 +92,7 @@ export default function TeamToolsPage() {
   const [toolMetadata, setToolMetadata] = useState<ToolMetadata[]>([]);
   const [integrationSchemas, setIntegrationSchemas] = useState<IntegrationSchemaResponse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [editingItem, setEditingItem] = useState<ToolItem | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
@@ -151,8 +153,9 @@ export default function TeamToolsPage() {
       ]);
 
       if (!configRes.ok) {
-        throw new Error('Failed to load configuration');
+        throw await responseError(configRes);
       }
+      setLoadError(null);
 
       const data = await configRes.json();
       const rawConfigData = rawConfigRes.ok ? await rawConfigRes.json() : null;
@@ -285,6 +288,7 @@ export default function TeamToolsPage() {
       }
     } catch (e) {
       console.error('Failed to load tools/MCPs:', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -784,6 +788,22 @@ export default function TeamToolsPage() {
         header={<Skeleton className="h-16 w-64 rounded-xl" />}
       >
         <Skeleton className="h-48 w-full rounded-xl" />
+      </TeamPageShell>
+    );
+  }
+
+  if (loadError && items.length === 0) {
+    return (
+      <TeamPageShell
+        header={
+          <PageHeader
+            eyebrow="Workspace"
+            title="Tools & MCPs"
+            subtitle="Integrations, MCP servers, and skills available to your AI agents"
+          />
+        }
+      >
+        <ErrorState title="Couldn't load tools" message={loadError} onRetry={loadItems} />
       </TeamPageShell>
     );
   }

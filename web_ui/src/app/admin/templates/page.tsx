@@ -13,7 +13,8 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
-import { Button, EmptyState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { Button, EmptyState, ErrorState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 
 interface Template {
   id: string;
@@ -53,6 +54,7 @@ export default function AdminTemplatesPage() {
   const { identity } = useIdentity();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateDetail | null>(null);
@@ -67,18 +69,19 @@ export default function AdminTemplatesPage() {
 
   const loadTemplates = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       if (selectedCategory) params.set('category', selectedCategory);
       if (searchQuery) params.set('search', searchQuery);
 
       const res = await apiFetch(`/api/admin/templates?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTemplates(data.templates || []);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data = await res.json();
+      setTemplates(data.templates || []);
     } catch (e) {
       console.error('Failed to load templates:', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -200,6 +203,8 @@ export default function AdminTemplatesPage() {
           <Skeleton className="h-48 w-full rounded-2xl" />
           <Skeleton className="h-48 w-full rounded-2xl" />
         </div>
+      ) : loadError && templates.length === 0 ? (
+        <ErrorState title="Couldn't load templates" message={loadError} onRetry={loadTemplates} />
       ) : templates.length === 0 ? (
         <EmptyState
           title={searchQuery || selectedCategory ? 'No templates found' : 'No templates yet'}

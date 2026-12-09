@@ -6,7 +6,8 @@ import { apiFetch } from '@/lib/apiClient';
 import { defaultOrgId } from '@/lib/defaultOrgId';
 import { useIdentity } from '@/lib/useIdentity';
 import { isPromptSet, agentPromptPatch, buildAgentList } from '@/lib/agentPrompts';
-import { Button, Chip, EmptyState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { Button, Chip, EmptyState, ErrorState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 import {
   MessageSquareText,
   Server,
@@ -42,6 +43,7 @@ export default function OrgDefaultsPage() {
   const { identity } = useIdentity();
   const [activeTab, setActiveTab] = useState<'prompts' | 'mcps'>('prompts');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -68,11 +70,14 @@ export default function OrgDefaultsPage() {
   // Load org-level config
   const loadOrgConfig = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const [effectiveRes, rawRes] = await Promise.all([
         apiFetch(`/api/admin/orgs/${orgId}/config/${orgId}/effective`),
         apiFetch(`/api/admin/orgs/${orgId}/nodes/${orgId}/config`),
       ]);
+      if (!effectiveRes.ok) throw await responseError(effectiveRes);
+      if (!rawRes.ok) throw await responseError(rawRes);
 
       if (effectiveRes.ok) {
         const effective = await effectiveRes.json();
@@ -101,6 +106,7 @@ export default function OrgDefaultsPage() {
       }
     } catch (e) {
       console.error('Failed to load org config', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -277,6 +283,17 @@ export default function OrgDefaultsPage() {
             <Skeleton className="h-20 w-full rounded-2xl" />
             <Skeleton className="h-20 w-full rounded-2xl" />
           </div>
+        </TeamPageShell>
+      </RequireRole>
+    );
+  }
+
+  // Blank defaults after a failed load would look like nothing is configured.
+  if (loadError && agentList.length === 0) {
+    return (
+      <RequireRole role="admin">
+        <TeamPageShell header={pageHeader}>
+          <ErrorState title="Couldn't load org defaults" message={loadError} onRetry={loadOrgConfig} />
         </TeamPageShell>
       </RequireRole>
     );

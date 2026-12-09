@@ -15,7 +15,8 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import { PageHeader, Panel, TeamPageShell, Button, Chip, EmptyState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Panel, TeamPageShell, Button, Chip, EmptyState, ErrorState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 interface PendingChange {
   id: string;
@@ -38,6 +39,7 @@ export default function PendingChangesPage() {
   const { identity, loading: identityLoading } = useIdentity();
   const [changes, setChanges] = useState<PendingChange[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>('pending');
   const [reviewingId, setReviewingId] = useState<string | null>(null);
@@ -49,18 +51,19 @@ export default function PendingChangesPage() {
   const loadChanges = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.set('status', statusFilter);
       params.set('limit', '100');
       
       const res = await apiFetch(`/api/admin/orgs/${orgId}/pending-changes?${params}`);
-      if (res.ok) {
-        const data = await res.json();
-        setChanges(data.items || []);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data = await res.json();
+      setChanges(data.items || []);
     } catch (e) {
       console.error('Failed to load pending changes', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -170,7 +173,7 @@ export default function PendingChangesPage() {
       {/* Filters */}
       <div className="flex items-center gap-2">
       <div className="relative min-w-0 flex-1">
-      <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
+      <div className="flex flex-wrap gap-2">
         {['pending', 'approved', 'rejected', ''].map((status) => (
           <Chip
             key={status || 'all'}
@@ -181,13 +184,15 @@ export default function PendingChangesPage() {
           </Chip>
         ))}
       </div>
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background sm:hidden" />
       </div>
       <Button onClick={loadChanges} disabled={loading} title="Refresh" className="max-sm:px-3 shrink-0">
         <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         <span className="max-sm:sr-only">Refresh</span>
       </Button>
       </div>
+      {loadError && changes.length > 0 && (
+        <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</p>
+      )}
 
       {/* Changes List */}
       {loading && changes.length === 0 ? (
@@ -195,6 +200,8 @@ export default function PendingChangesPage() {
           <Skeleton className="h-20 w-full rounded-xl" />
           <Skeleton className="h-20 w-full rounded-xl" />
         </div>
+      ) : loadError && changes.length === 0 ? (
+        <ErrorState title="Couldn't load pending changes" message={loadError} onRetry={loadChanges} />
       ) : changes.length === 0 ? (
         <EmptyState
           title={statusFilter ? `No ${statusFilter} changes` : 'No changes'}

@@ -4,6 +4,6 @@ import { clsx } from 'clsx';
 
 export function Skeleton({ className }: { className?: string }) {
   return (
-    <div className={clsx('rounded-lg bg-slate-100 shimmer dark:bg-slate-700', className)} aria-hidden />
+    <div className={clsx('rounded-lg bg-slate-200/70 shimmer dark:bg-white/5', className)} aria-hidden />
   );
 }

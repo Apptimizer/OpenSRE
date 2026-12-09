@@ -14,7 +14,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/apiClient';
-import { PageHeader, Button, EmptyState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, EmptyState, ErrorState, Skeleton, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
 
 interface Template {
   id: string;
@@ -73,6 +74,7 @@ export default function TemplatesPage() {
   const { identity } = useIdentity();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateDetail | null>(null);
@@ -94,13 +96,14 @@ export default function TemplatesPage() {
       if (selectedCategory) params.set('category', selectedCategory);
       if (searchQuery) params.set('search', searchQuery);
 
+      setLoadError(null);
       const res = await apiFetch(`/api/team/templates?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setTemplates(data.templates || []);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data = await res.json();
+      setTemplates(data.templates || []);
     } catch (e) {
       console.error('Failed to load templates:', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -250,12 +253,18 @@ export default function TemplatesPage() {
           </select>
         </div>
 
+      {loadError && templates.length > 0 && (
+        <p role="alert" className="text-xs text-rose-600 dark:text-rose-400">Couldn&apos;t refresh templates: {loadError}</p>
+      )}
+
       {/* Templates Grid */}
       {loading ? (
         <div className="flex flex-col items-center justify-center py-12 gap-3 w-full max-w-2xl mx-auto">
           <Skeleton className="h-28 w-full rounded-xl" />
           <Skeleton className="h-28 w-full rounded-xl" />
         </div>
+      ) : loadError && templates.length === 0 ? (
+        <ErrorState title="Couldn't load templates" message={loadError} onRetry={loadTemplates} />
       ) : filteredTemplates.length === 0 ? (
         <EmptyState
           title={searchQuery || selectedCategory ? 'No templates found' : 'No templates yet'}

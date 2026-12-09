@@ -798,7 +798,7 @@ export default function AdminConfigPage() {
     return { nodes, edges, bounds };
   }, [effectiveConfig?.agents]);
 
-  // Fit the topology into its canvas (zoom <= 1, ~40px padding, legend strip kept clear), centered.
+  // Fit the topology into its canvas (zoom <= 1.25, ~40px padding, legend strip kept clear), centered.
   const [topoEl, setTopoEl] = useState<HTMLDivElement | null>(null);
   const [topoFit, setTopoFit] = useState({ x: 0, y: 0, z: 1 });
   useEffect(() => {
@@ -809,7 +809,7 @@ export default function AdminConfigPage() {
       // shortcut: node box assumed ~150x70 (nodes are centered on x, hang below y); measure DOM if cards grow.
       const left = minX - 75, gw = maxX - minX + 150, gh = maxY - minY + 70;
       const pad = 40, W = el.clientWidth, H = el.clientHeight - 56;
-      const z = Math.max(0.25, Math.min(1, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
+      const z = Math.max(0.25, Math.min(1.25, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
       setTopoFit({ x: (W - gw * z) / 2 - left * z, y: Math.max(pad / 2, (H - gh * z) / 2) - minY * z, z });
     };
     fit();
@@ -853,7 +853,7 @@ export default function AdminConfigPage() {
       {/* Tabs + Node Selector */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="relative min-w-0">
-        <div className="flex flex-nowrap md:flex-wrap gap-2 overflow-x-auto md:overflow-visible whitespace-nowrap -mx-5 px-5 md:mx-0 md:px-0 [scrollbar-width:none]">
+        <div className="flex flex-wrap gap-2">
           {[
             { id: 'agents', label: 'Agents' },
             { id: 'tools', label: 'Tools' },
@@ -870,7 +870,6 @@ export default function AdminConfigPage() {
             </Chip>
           ))}
         </div>
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 -right-5 w-8 bg-gradient-to-l from-background md:hidden" />
         </div>
         <div className="flex items-center gap-3 min-w-0">
           <label htmlFor="config-node-select" className="text-sm text-slate-500 dark:text-slate-400 shrink-0">Viewing:</label>
@@ -1026,7 +1025,7 @@ export default function AdminConfigPage() {
                   })}
                 </Panel>
                 {/* Left: Topology Canvas */}
-                <div ref={setTopoEl} className="hidden md:block lg:flex-1 h-[360px] md:h-[500px] lg:h-auto lg:min-h-[500px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden relative">
+                <div ref={setTopoEl} style={{ height: Math.min(640, Math.max(420, ((graphLayout.bounds?.maxY ?? 0) - (graphLayout.bounds?.minY ?? 0) + 70) * 1.25 + 136)) }} className="hidden md:block lg:flex-1 lg:self-start bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden relative">
                   <div className="absolute inset-0">
                     <div className="relative" style={{ width: (graphLayout.bounds?.maxX ?? 0) + 150, height: (graphLayout.bounds?.maxY ?? 0) + 120, transform: `translate(${topoFit.x}px, ${topoFit.y}px) scale(${topoFit.z})`, transformOrigin: '0 0' }}>
                       {/* Connection Lines (SVG) */}

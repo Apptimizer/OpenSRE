@@ -33,7 +33,8 @@ import { apiFetch, readError } from '@/lib/apiClient';
 import { QuickStartWizard } from '@/components/onboarding/QuickStartWizard';
 import { ContinueOnboardingButton } from '@/components/onboarding/ContinueOnboardingButton';
 import { HelpTip } from '@/components/onboarding/HelpTip';
-import { PageHeader, Button, Skeleton, TeamPageShell, Panel, Chip, StatusDot, listRowHoverClass } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Button, ErrorState, Skeleton, TeamPageShell, Panel, Chip, StatusDot, listRowHoverClass } from '@/components/ui-flow';
 
 interface AgentModel {
   name: string;
@@ -104,6 +105,7 @@ export default function AgentSettingsPage() {
   const { identity } = useIdentity();
   const [agents, setAgents] = useState<Record<string, AgentConfig>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [selectedAgent, setSelectedAgent] = useState<string | null>(null);
   const [editingAgent, setEditingAgent] = useState<AgentConfig | null>(null);
@@ -154,7 +156,9 @@ export default function AgentSettingsPage() {
 
     try {
       const res = await fetch('/api/team/config');
-      if (res.ok) {
+      if (!res.ok) throw await responseError(res);
+      setLoadError(null);
+      {
         const data = await res.json();
         const agentsConfig = data.agents || {};
 
@@ -204,6 +208,7 @@ export default function AgentSettingsPage() {
       }
     } catch (e) {
       console.error('Failed to load agents:', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -413,7 +418,7 @@ export default function AgentSettingsPage() {
     return { nodes, edges, levels: sortedLevels, bounds, entranceAgentId: rootAgentId };
   }, [agents, remoteAgents, getEffectiveSubAgents, entranceAgentId]);
 
-  // Fit the graph into the canvas (zoom <= 1, ~40px padding, legend strip kept clear), centered.
+  // Fit the graph into the canvas (zoom <= 1.25 so small graphs stay crisp, not cartoonish; ~40px padding, legend strip kept clear), centered.
   const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
   const fitGraph = useCallback(() => {
     const el = canvasEl;
@@ -423,7 +428,7 @@ export default function AgentSettingsPage() {
     const left = minX - 75, gw = maxX - minX + 150, gh = maxY - minY + 70;
     const pad = 40, legend = 56;
     const W = el.clientWidth, H = el.clientHeight - legend;
-    const z = Math.max(0.25, Math.min(1, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
+    const z = Math.max(0.25, Math.min(1.25, (W - 2 * pad) / gw, (H - 2 * pad) / gh));
     setZoom(z);
     setPanOffset({ x: (W - gw * z) / 2 - left * z, y: Math.max(pad / 2, (H - gh * z) / 2) - minY * z });
   }, [graphLayout, canvasEl]);
@@ -575,6 +580,22 @@ export default function AgentSettingsPage() {
     );
   }
 
+  if (loadError && Object.keys(agents).length === 0) {
+    return (
+      <TeamPageShell
+        header={
+          <PageHeader
+            eyebrow="Workspace"
+            title="Agent Topology"
+            subtitle="Configure your multi-agent system topology, prompts, and behaviors"
+          />
+        }
+      >
+        <ErrorState title="Couldn't load agent topology" message={loadError} onRetry={loadAgents} />
+      </TeamPageShell>
+    );
+  }
+
   const currentAgent = selectedAgent ? agents[selectedAgent] : null;
 
   return (
@@ -691,6 +712,10 @@ export default function AgentSettingsPage() {
             </>
           }
         />
+
+        {loadError && (
+          <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</p>
+        )}
 
         {message && (
           <div
@@ -852,6 +877,8 @@ export default function AgentSettingsPage() {
             onMouseLeave={handleMouseLeave}
             style={{
               cursor: isDragging ? 'grabbing' : 'grab',
+              // Height follows the graph at max zoom (+ padding and legend), within 420..640px.
+              maxHeight: Math.min(640, Math.max(420, ((graphLayout.bounds?.maxY ?? 0) - (graphLayout.bounds?.minY ?? 0) + 70) * 1.25 + 136)),
             }}
           >
             <div

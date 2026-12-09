@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import type { ComponentType } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
 import { RotateCw, RefreshCw, TrendingUp, Undo2, Trash2, Construction, Zap, AlertTriangle, CheckCircle } from 'lucide-react';
-import { PageHeader, Panel, StatCard, TeamPageShell, Button, Chip, EmptyState, Skeleton } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Panel, StatCard, TeamPageShell, Button, Chip, EmptyState, ErrorState, Skeleton } from '@/components/ui-flow';
 
 interface Remediation {
   id: string;
@@ -63,6 +64,7 @@ export default function RemediationsPage() {
   const { identity, loading: authLoading } = useIdentity();
   const [remediations, setRemediations] = useState<Remediation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'pending' | 'executed'>('pending');
   const [selectedRemediation, setSelectedRemediation] = useState<Remediation | null>(null);
   const [reviewComment, setReviewComment] = useState('');
@@ -70,16 +72,16 @@ export default function RemediationsPage() {
 
   const fetchRemediations = useCallback(async () => {
     if (!identity?.org_id) return;
-    
+    setLoadError(null);
     try {
       const statusParam = filter === 'all' ? '' : `?status=${filter}`;
       const res = await fetch(`/api/admin/orgs/${identity.org_id}/remediations${statusParam}`);
-      if (res.ok) {
-        const data = await res.json();
-        setRemediations(data);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data = await res.json();
+      setRemediations(data);
     } catch (error) {
       console.error('Failed to fetch remediations:', error);
+      setLoadError(error instanceof Error ? error.message : String(error));
     } finally {
       setLoading(false);
     }
@@ -183,13 +185,15 @@ export default function RemediationsPage() {
 
   return (
     <TeamPageShell header={pageHeader}>
-      {/* Stats */}
+      {/* Stats: hidden when the load failed so zeros don't pose as real counts */}
+      {!(loadError && remediations.length === 0) && (
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard label="Pending approval" value={pendingCount} tone={pendingCount > 0 ? 'warning' : undefined} />
         <StatCard label="Executed" value={executedCount} tone={executedCount > 0 ? 'success' : undefined} />
         <StatCard label="Rejected" value={remediations.filter(r => r.status === 'rejected').length} />
         <StatCard label="Failed" value={failedCount} tone={failedCount > 0 ? 'danger' : undefined} />
       </div>
+      )}
 
       {/* Filter */}
       <div className="flex flex-wrap gap-2">
@@ -202,7 +206,12 @@ export default function RemediationsPage() {
 
       {/* Remediation List */}
       <div className="space-y-4">
-        {remediations.length === 0 ? (
+        {loadError && remediations.length > 0 && (
+          <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</p>
+        )}
+        {loadError && remediations.length === 0 ? (
+          <ErrorState title="Couldn't load remediations" message={loadError} onRetry={fetchRemediations} />
+        ) : remediations.length === 0 ? (
           <EmptyState
             title={filter === 'all' ? 'No remediations' : `No ${filter} remediations`}
             description={

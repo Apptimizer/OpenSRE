@@ -23,7 +23,8 @@ import {
   Hash
 } from 'lucide-react';
 import { clsx } from 'clsx';
-import { PageHeader, Panel, TeamPageShell, Button, Chip, EmptyState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { PageHeader, Panel, TeamPageShell, Button, Chip, EmptyState, ErrorState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 // Types
 interface AuditEvent {
@@ -77,6 +78,7 @@ export default function AuditPage() {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [expandedEvent, setExpandedEvent] = useState<string | null>(null);
   
   // Filters
@@ -140,25 +142,27 @@ export default function AuditPage() {
     params.set('limit', String(limit));
     params.set('offset', String(currentOffset));
     
+    setLoadError(null);
     try {
       const res = await apiFetch(`/api/admin/orgs/${orgId}/audit?${params}`);
-      if (res.ok) {
-        const data: AuditResponse = await res.json();
-        setEvents(data.events);
-        setTotal(data.total);
-        if (resetOffset) setOffset(0);
-      }
+      if (!res.ok) throw await responseError(res);
+      const data: AuditResponse = await res.json();
+      setEvents(data.events);
+      setTotal(data.total);
+      if (resetOffset) setOffset(0);
     } catch (e) {
       console.error('Failed to load audit events', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
   }, [orgId, isAdmin, sources, selectedTeam, searchQuery, timeRange, limit, offset]);
 
   // Load on filter changes
+  // isAdmin/orgId included: identity loads after first render, and loadEvents bails until it does.
   useEffect(() => {
     loadEvents(true);
-  }, [sources, selectedTeam, searchQuery, timeRange, limit]);
+  }, [isAdmin, orgId, sources, selectedTeam, searchQuery, timeRange, limit]);
 
   // Load on pagination
   useEffect(() => {
@@ -258,9 +262,9 @@ export default function AuditPage() {
         <div className="flex flex-wrap items-center gap-3">
           {/* Source filters */}
           <div className="relative w-full md:w-auto">
-          <div className="flex flex-nowrap md:flex-wrap items-center gap-2 overflow-x-auto md:overflow-visible whitespace-nowrap [scrollbar-width:none] pr-6 md:pr-0">
+          <div className="flex flex-wrap items-center gap-2">
             <Filter className="w-4 h-4 shrink-0 text-slate-400" />
-            <span className="text-sm text-slate-500 dark:text-slate-400 mr-1">Sources:</span>
+            <span className="text-sm text-slate-500 dark:text-slate-400 mr-1 max-md:sr-only">Sources:</span>
             {Object.entries(sourceColors).map(([source, style]) => (
               <Chip
                 key={source}
@@ -273,7 +277,6 @@ export default function AuditPage() {
               </Chip>
             ))}
           </div>
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white dark:from-slate-800 md:hidden" />
           </div>
 
           {/* Team filter */}
@@ -316,9 +319,14 @@ export default function AuditPage() {
       </Panel>
 
       {/* Results count */}
+      {!(loadError && events.length === 0) && (
       <div className="text-sm text-slate-500 dark:text-slate-400 -mt-4">
         Showing {events.length} of {total} events
+        {loadError && events.length > 0 && (
+          <span role="alert" className="ml-3 text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</span>
+        )}
       </div>
+      )}
 
       {/* Event list */}
       {loading ? (
@@ -327,6 +335,8 @@ export default function AuditPage() {
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
         </div>
+      ) : loadError && events.length === 0 ? (
+        <ErrorState title="Couldn't load the audit log" message={loadError} onRetry={() => loadEvents(true)} />
       ) : events.length === 0 ? (
         <EmptyState title="No events found" description="Try adjusting your filters" />
       ) : (

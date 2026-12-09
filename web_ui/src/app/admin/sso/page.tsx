@@ -15,7 +15,8 @@ import {
   Building2,
   Lock
 } from 'lucide-react';
-import { TeamPageShell, PageHeader, Panel, Button, Skeleton } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { TeamPageShell, PageHeader, Panel, Button, ErrorState, Skeleton } from '@/components/ui-flow';
 
 const inputClass =
   'w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500';
@@ -75,6 +76,7 @@ export default function SSOSettingsPage() {
   const { identity, loading: identityLoading } = useIdentity();
   const [config, setConfig] = useState<SSOConfig | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
@@ -96,8 +98,11 @@ export default function SSOSettingsPage() {
   const loadConfig = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await apiFetch(`/api/admin/orgs/${orgId}/sso-config`);
+      // 404 = SSO not configured yet (blank form is correct); anything else is a failed load.
+      if (!res.ok && res.status !== 404) throw await responseError(res);
       if (res.ok) {
         const data = await res.json();
         setConfig(data);
@@ -114,6 +119,7 @@ export default function SSOSettingsPage() {
       }
     } catch (e) {
       console.error('Failed to load SSO config', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -223,6 +229,15 @@ export default function SSOSettingsPage() {
         <div className="rounded-2xl border border-rose-200 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-900/20 p-6 text-center">
           <p className="text-rose-700 dark:text-rose-300">Admin access required</p>
         </div>
+      </TeamPageShell>
+    );
+  }
+
+  // A blank form after a failed load would look like SSO is off; never let the admin save over it.
+  if (loadError && !config) {
+    return (
+      <TeamPageShell header={header}>
+        <ErrorState title="Couldn't load SSO settings" message={loadError} onRetry={loadConfig} />
       </TeamPageShell>
     );
   }

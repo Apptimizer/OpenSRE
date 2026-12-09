@@ -278,7 +278,7 @@ export default function EpisodesPage() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-12 gap-10">
+      <div className="grid grid-cols-12 gap-y-10 lg:gap-x-10">
         <Skeleton className="col-span-12 lg:col-span-3 h-64 rounded-xl" />
         <div className="col-span-12 lg:col-span-9 space-y-4">
           <Skeleton className="h-11 w-full rounded-xl" />
@@ -315,7 +315,7 @@ export default function EpisodesPage() {
   }
 
   return (
-    <div className="grid grid-cols-12 gap-10">
+    <div className="grid grid-cols-12 gap-y-10 lg:gap-x-10">
       <aside className="col-span-12 lg:col-span-3">
         <div className="sticky top-[80px] space-y-8">
           <div>

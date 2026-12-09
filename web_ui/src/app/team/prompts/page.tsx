@@ -16,7 +16,8 @@ import {
   Bot,
   AlertTriangle,
 } from 'lucide-react';
-import { Button, Chip, EmptyState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { Button, Chip, EmptyState, ErrorState, PageHeader, Panel, Skeleton, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 
 interface AgentPrompt {
   agent: string;
@@ -45,6 +46,7 @@ export default function TeamPromptsPage() {
   const [prompts, setPrompts] = useState<AgentPrompt[]>([]);
   const [proposedChanges, setProposedChanges] = useState<ProposedPromptChange[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'prompts' | 'proposed'>('prompts');
   const [editingAgent, setEditingAgent] = useState<string | null>(null);
@@ -68,10 +70,9 @@ export default function TeamPromptsPage() {
       let teamAgents: Record<string, any> = {};
       let orgAgents: Record<string, any> = {};
 
-      if (effectiveRes.ok) {
-        const config = await effectiveRes.json();
-        effectiveAgents = config.agents || {};
-      }
+      if (!effectiveRes.ok) throw await responseError(effectiveRes);
+      const config = await effectiveRes.json();
+      effectiveAgents = config.agents || {};
 
       if (rawRes.ok) {
         const rawData = await rawRes.json();
@@ -106,6 +107,7 @@ export default function TeamPromptsPage() {
         };
       });
       setPrompts(promptsList);
+      setLoadError(null);
 
       // Load proposed prompt changes
       const changesRes = await apiFetch('/api/team/pending-changes');
@@ -128,6 +130,7 @@ export default function TeamPromptsPage() {
       }
     } catch (e) {
       console.error('Failed to load prompts', e);
+      setLoadError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -245,8 +248,19 @@ export default function TeamPromptsPage() {
     );
   }
 
+  if (loadError && prompts.length === 0) {
+    return (
+      <TeamPageShell header={pageHeader}>
+        <ErrorState title="Couldn't load agent prompts" message={loadError} onRetry={loadData} />
+      </TeamPageShell>
+    );
+  }
+
   return (
     <TeamPageShell header={pageHeader}>
+      {loadError && (
+        <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</p>
+      )}
       {/* Message */}
       {message && (
         <div

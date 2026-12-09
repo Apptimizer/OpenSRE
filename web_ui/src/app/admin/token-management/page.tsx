@@ -20,7 +20,7 @@ import {
   Plus,
   ChevronDown,
 } from 'lucide-react';
-import { TeamPageShell, PageHeader, Panel, StatCard, Button, EmptyState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
+import { TeamPageShell, PageHeader, Panel, StatCard, Button, EmptyState, ErrorState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 type TokenStatus = 'active' | 'expiring' | 'unused' | 'revoked';
 
@@ -50,6 +50,7 @@ export default function TokenManagementPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [tokens, setTokens] = useState<Token[]>([]);
   const [health, setHealth] = useState<TokenHealth>({ active: 0, expiring: 0, unused: 0, revoked: 0 });
   const [teams, setTeams] = useState<Array<{ node_id: string; name: string }>>([]);
@@ -101,6 +102,7 @@ export default function TokenManagementPage() {
   const loadTokens = async () => {
     setIsLoading(true);
     setError(null);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/admin/orgs/${orgId}/tokens`);
 
@@ -113,7 +115,7 @@ export default function TokenManagementPage() {
         } catch {
           /* keep statusText */
         }
-        throw new Error(`Failed to load tokens: ${detail}`);
+        throw new Error(detail);
       }
 
       const data = await res.json();
@@ -133,7 +135,7 @@ export default function TokenManagementPage() {
       };
       setHealth(healthStats);
     } catch (e: any) {
-      setError(e?.message || String(e));
+      setLoadError(e?.message || String(e));
     } finally {
       setIsLoading(false);
     }
@@ -295,19 +297,21 @@ export default function TokenManagementPage() {
           </div>
         )}
 
-        {error && (
-          <div className="text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500/40 rounded-xl p-3">
-            {error}
+        {(error || (loadError && tokens.length > 0)) && (
+          <div role="alert" className="text-sm text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-500/40 rounded-xl p-3">
+            {error || `Refresh failed: ${loadError}`}
           </div>
         )}
 
-        {/* Token Health Overview */}
+        {/* Token Health Overview: hidden when the load failed so zeros don't pose as real counts */}
+        {!(loadError && tokens.length === 0) && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard label="Active tokens" value={health.active} icon={CheckCircle} />
           <StatCard label="Expiring soon" value={health.expiring} icon={Clock} tone={health.expiring > 0 ? 'warning' : undefined} hint="< 7 days" />
           <StatCard label="Unused" value={health.unused} icon={AlertCircle} hint="Never used" />
           <StatCard label="Revoked" value={health.revoked} icon={XCircle} tone={health.revoked > 0 ? 'danger' : undefined} />
         </div>
+        )}
 
         {/* Filters */}
         <Panel className="p-4">
@@ -382,6 +386,8 @@ export default function TokenManagementPage() {
             <Skeleton className="h-12 w-full rounded-xl" />
             <Skeleton className="h-12 w-full rounded-xl" />
           </div>
+        ) : loadError && tokens.length === 0 ? (
+          <ErrorState title="Couldn't load tokens" message={loadError} onRetry={loadTokens} />
         ) : filteredTokens.length === 0 ? (
           <EmptyState
             title="No tokens found"

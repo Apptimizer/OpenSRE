@@ -40,6 +40,7 @@ export default function StrategiesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
   const [issueType, setIssueType] = useState('all');
   const [componentKey, setComponentKey] = useState('');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
@@ -76,9 +77,15 @@ export default function StrategiesPage() {
   const fetchStrategies = useCallback(() => {
     setRefreshing(true);
     fetch('/api/memory/strategies')
-      .then((r) => r.json())
-      .then((data) => setAllStrategies(data.strategies || []))
-      .catch(() => setAllStrategies([]))
+      .then((r) => {
+        if (!r.ok) throw new Error(`strategies ${r.status}`);
+        return r.json();
+      })
+      .then((data) => {
+        setAllStrategies(data.strategies || []);
+        setRefreshError(false);
+      })
+      .catch(() => setRefreshError(true))
       .finally(() => setRefreshing(false));
   }, []);
 
@@ -232,7 +239,7 @@ export default function StrategiesPage() {
 
   if (loading) {
     return (
-      <div className="grid grid-cols-12 gap-10">
+      <div className="grid grid-cols-12 gap-y-10 lg:gap-x-10">
         <Skeleton className="col-span-12 lg:col-span-3 h-48 rounded-xl" />
         <div className="col-span-12 lg:col-span-9 space-y-4">
           <Skeleton className="h-32 w-full rounded-2xl" />
@@ -268,7 +275,7 @@ export default function StrategiesPage() {
   }
 
   return (
-    <div className="grid grid-cols-12 gap-10">
+    <div className="grid grid-cols-12 gap-y-10 lg:gap-x-10">
       <aside className="col-span-12 lg:col-span-3">
         <div className="sticky top-[80px] space-y-8">
           <div>
@@ -325,6 +332,10 @@ export default function StrategiesPage() {
           <p className="text-xs text-slate-400">
             {filteredStrategies.length} of {allStrategies.length} shown
           </p>
+          <div className="flex items-center gap-3">
+          {refreshError && (
+            <span role="alert" className="text-xs text-rose-600 dark:text-rose-400">Refresh failed. Showing the last loaded strategies.</span>
+          )}
           <button
             type="button"
             onClick={fetchStrategies}
@@ -335,6 +346,7 @@ export default function StrategiesPage() {
           >
             <RotateCw className={clsx('w-[18px] h-[18px]', refreshing && 'animate-spin')} />
           </button>
+          </div>
         </div>
 
         {filteredStrategies.length === 0 ? (

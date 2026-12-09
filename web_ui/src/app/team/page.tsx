@@ -23,7 +23,8 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useInvestigationLauncher } from '@/components/shell/InvestigationLauncherContext';
-import { Button, PageHeader, Panel, StatCard, StatusDot, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { responseError } from '@/lib/responseError';
+import { Button, ErrorState, PageHeader, Panel, StatCard, StatusDot, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
 import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
 
@@ -124,6 +125,8 @@ export default function TeamDashboardPage() {
   const [episodes, setEpisodes] = useState<ThreadEpisode[]>([]);
   const [pending, setPending] = useState<PendingItems>({ configChanges: 0, knowledgeChanges: 0 });
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const { registerOnComplete, open: openLauncher } = useInvestigationLauncher();
 
   const {
@@ -140,30 +143,34 @@ export default function TeamDashboardPage() {
   }, [shouldShowWelcome]);
 
   const refreshDashboard = useCallback(() => {
-    fetch('/api/team/stats')
-      .then(res => res.ok ? res.json() : null)
+    // Stats and agent runs are the primary loads; their failure must not read as an empty workspace.
+    const fail = (err: unknown) => setLoadError(err instanceof Error ? err.message : String(err));
+
+    const statsLoad = fetch('/api/team/stats')
+      .then(async res => { if (!res.ok) throw await responseError(res); return res.json(); })
       .then(data => {
         data && setStats(data);
       })
-      .catch(err => console.error('Failed to load stats:', err));
+      .catch(err => { console.error('Failed to load stats:', err); fail(err); throw err; });
 
     fetch('/api/team/pending')
       .then(res => res.ok ? res.json() : null)
       .then(data => data && setPending(data))
       .catch(err => console.error('Failed to load pending items:', err));
 
-    Promise.all([apiFetch('/api/team/agent-runs'), fetch('/api/memory/episodes')])
+    const runsLoad = Promise.all([apiFetch('/api/team/agent-runs'), fetch('/api/memory/episodes')])
       .then(async ([runsRes, episodesRes]) => {
-        if (runsRes.ok) {
-          const data = await runsRes.json();
-          if (Array.isArray(data)) setRuns(data);
-        }
+        if (!runsRes.ok) throw await responseError(runsRes);
+        const data = await runsRes.json();
+        if (Array.isArray(data)) setRuns(data);
         if (episodesRes.ok) {
           const epData = await episodesRes.json();
           setEpisodes(epData.episodes ?? []);
         }
       })
-      .catch(err => console.error('Failed to load investigation context:', err));
+      .catch(err => { console.error('Failed to load investigation context:', err); fail(err); throw err; });
+
+    Promise.all([statsLoad, runsLoad]).then(() => { setLoadError(null); setLoaded(true); }, () => {});
   }, []);
 
   useEffect(() => {
@@ -255,6 +262,10 @@ export default function TeamDashboardPage() {
           }
         />
 
+        {loadError && !loaded ? (
+          <ErrorState title="Couldn't load the dashboard" message={loadError} onRetry={refreshDashboard} />
+        ) : (
+        <>
         {/* Ops pulse stats: In flight + 3 KPI cards, one equal-height row (2x2 on phone) */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard
@@ -273,6 +284,10 @@ export default function TeamDashboardPage() {
             <Panel className="flex flex-col max-h-[540px] lg:max-h-none lg:h-full">
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h2 className="text-base font-bold text-slate-700 dark:text-white">Recent Activity</h2>
+                <div className="flex items-center gap-3">
+                {loadError && (
+                  <span role="alert" className="text-xs text-rose-600 dark:text-rose-400">Refresh failed: {loadError}</span>
+                )}
                 <button
                   type="button"
                   onClick={handleRefresh}
@@ -281,6 +296,7 @@ export default function TeamDashboardPage() {
                   <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
                   Refresh
                 </button>
+                </div>
               </div>
               <ul className="divide-y divide-slate-100 overflow-y-auto flex-1">
                 {recentThreads.length === 0 && (
@@ -436,6 +452,8 @@ export default function TeamDashboardPage() {
             </Panel>
           </div>
         </div>
+        </>
+        )}
       </TeamPageShell>
     </RequireRole>
   );

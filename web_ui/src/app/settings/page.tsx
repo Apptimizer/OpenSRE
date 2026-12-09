@@ -612,9 +612,9 @@ export default function SettingsPage() {
       />
 
       <div className="flex flex-col md:flex-row gap-6 md:gap-8">
-        {/* Sidebar: horizontal scrollable chip row on phone, vertical list from md */}
+        {/* Sidebar: wrapping chip rows on phone, vertical list from md */}
         <div className="relative md:w-64 md:flex-shrink-0 min-w-0">
-          <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible [scrollbar-width:none] -mx-5 px-5 md:mx-0 md:px-0 pb-1 md:pb-0">
+          <nav className="flex flex-wrap md:flex-nowrap md:flex-col gap-2 md:gap-1">
             {filteredTabs.map((tab) => (
             <button
                 key={tab.id}
@@ -650,7 +650,6 @@ export default function SettingsPage() {
             </>
           )}
           </nav>
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 -right-5 w-8 bg-gradient-to-l from-background md:hidden" />
         </div>
 
         {/* Content */}

@@ -9,3 +9,4 @@ export { StatusDot } from './StatusDot';
 export { SuccessCheck } from './SuccessCheck';
 export { listRowHoverClass } from './listRow';
 export { StatCard } from './StatCard';
+export { ErrorState } from './ErrorState';
