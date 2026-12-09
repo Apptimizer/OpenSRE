@@ -251,6 +251,34 @@ def authenticate_admin_request(
     raise HTTPException(status_code=401, detail="Invalid admin token")
 
 
+def admin_org_root_identity(authorization: str, session) -> Optional[tuple[str, str]]:
+    """(org_id, root_node_id) for an admin token used on a team endpoint, else None.
+
+    Admins have no team, so team-scoped settings act on the org's root node
+    (the org defaults every team inherits).
+    """
+    try:
+        principal = authenticate_admin_request(
+            authorization=authorization, x_admin_token="", x_internal_service=""
+        )
+    except HTTPException:
+        return None
+    org_id = principal.org_id or next(
+        (v for v in (os.getenv(k, "").strip() for k in ("DEFAULT_ORG_ID", "ORG_ID")) if v),
+        None,
+    )
+    if not org_id:
+        return None
+    from src.db.models import OrgNode
+
+    root = (
+        session.query(OrgNode.node_id)
+        .filter(OrgNode.org_id == org_id, OrgNode.parent_id.is_(None))
+        .first()
+    )
+    return (org_id, root.node_id) if root else None
+
+
 def require_admin(
     principal: AdminPrincipal = Depends(authenticate_admin_request),
 ) -> AdminPrincipal:

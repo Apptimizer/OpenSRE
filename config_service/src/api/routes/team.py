@@ -23,7 +23,12 @@ from ...db.models import (
 )
 from ...db.session import get_db
 from ...services.config_service_rds import ConfigServiceRDS
-from ..auth import TeamPrincipal, authenticate_team_request, require_team_auth
+from ..auth import (
+    TeamPrincipal,
+    admin_org_root_identity,
+    authenticate_team_request,
+    require_team_auth,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -68,32 +73,16 @@ def _resolve_team_or_admin_identity(
             svc = ConfigServiceRDS(pepper=pepper, cache=get_config_cache())
             principal = svc.authenticate(session, raw)
             return principal.org_id, principal.team_node_id
-        elif auth_kind == "oidc" and oidc_principal:
+        elif auth_kind in ("oidc", "impersonation") and oidc_principal:
             if oidc_principal.org_id and oidc_principal.team_node_id:
                 return oidc_principal.org_id, oidc_principal.team_node_id
     except Exception as e:
         logger.debug("team_token_auth_failed", error=str(e))
 
-    # Try admin auth as fallback
-    if authorization.startswith("Bearer "):
-        try:
-            from ...db.repository import authenticate_org_admin_token
-
-            token = authorization[7:]  # Remove "Bearer " prefix
-            pepper = get_token_pepper()
-            admin_principal = authenticate_org_admin_token(
-                session, bearer=token, pepper=pepper
-            )
-
-            # Admin accessing team endpoint - use org root node
-            # The org node has node_id == org_id and is the root of the hierarchy
-            logger.info(
-                "admin_token_using_org_root_node_for_team_endpoint",
-                org_id=admin_principal.org_id,
-            )
-            return admin_principal.org_id, admin_principal.org_id
-        except Exception as e:
-            logger.debug("admin_token_auth_failed", error=str(e))
+    # Admins have no team: act on the org root node (org defaults).
+    admin_identity = admin_org_root_identity(authorization, session)
+    if admin_identity:
+        return admin_identity
 
     raise HTTPException(
         status_code=401, detail="Invalid or missing authentication token"

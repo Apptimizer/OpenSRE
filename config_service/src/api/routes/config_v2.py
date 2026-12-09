@@ -27,7 +27,12 @@ from ...db import config_repository as repo
 from ...db.models import OrgSettings
 from ...db.session import get_db
 from ...services.config_service_rds import ConfigServiceRDS
-from ..auth import AdminPrincipal, authenticate_team_request, require_admin
+from ..auth import (
+    AdminPrincipal,
+    admin_org_root_identity,
+    authenticate_team_request,
+    require_admin,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -74,6 +79,11 @@ def _resolve_team_identity(
                     return oidc_principal.org_id, oidc_principal.team_node_id
         except Exception as e:
             logger.debug("bearer_token_auth_failed", error=str(e))
+
+        # Admins have no team: act on the org root node (org defaults).
+        admin_identity = admin_org_root_identity(authorization, session)
+        if admin_identity:
+            return admin_identity
 
     # Method 2: Use headers (v2 style)
     if x_org_id and x_team_node_id:
