@@ -114,6 +114,21 @@ gh api search/code -f q='filename:docker-compose.yml repo:owner/repo'
 
 When `GITHUB_REPOSITORY` is set, omit `--repo owner/repo` / `-R owner/repo` on subcommands that accept it.
 
+## Opening a fix PR
+
+`git` is in the image and authenticates through `gh` (`GITHUB_TOKEN`). Work in the session workspace, never push to the default branch, and never merge:
+
+```bash
+gh repo clone OWNER/REPO repo -- --depth 50 && cd repo
+git switch -c opensre/<short-fix-name>
+# edit files, run the repo's own checks if feasible
+git commit -am "<what and why>"
+git push -u origin HEAD
+gh pr create --fill --base <default-branch>   # draft with --draft if unverified
+```
+
+State in the PR body what was verified and what was not.
+
 ## Write Commands
 
 Pull request actions:
