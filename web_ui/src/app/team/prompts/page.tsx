@@ -444,7 +444,7 @@ export default function TeamPromptsPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Button onClick={() => handleReject(change.id)}>Reject</Button>
-                      <Button variant="primary" onClick={() => handleApprove(change.id)}>
+                      <Button variant="soft" onClick={() => handleApprove(change.id)}>
                         Approve
                       </Button>
                     </div>

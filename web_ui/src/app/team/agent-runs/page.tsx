@@ -362,7 +362,7 @@ export default function TeamAgentRunsPage() {
           action={
             <Button variant="soft" onClick={openInvestigation}>
               <Plus className="w-3.5 h-3.5" />
-              New Investigation
+              New investigation
             </Button>
           }
         />

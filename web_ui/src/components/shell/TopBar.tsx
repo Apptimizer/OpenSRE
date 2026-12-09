@@ -53,10 +53,10 @@ export function TopBar({ sidebarWidth, onOpenMobileNav, homeHref = '/team', show
         <div className="flex min-w-0 flex-1 items-center gap-3 px-3 md:px-6">
           {showLauncher && (
           <Button
-            variant="primary"
+            variant="soft"
             className="ml-auto whitespace-nowrap"
             onClick={open}
-            title="New Investigation (⌘I)"
+            title="New investigation (⌘I)"
           >
             <Plus className="h-3.5 w-3.5" />
             New investigation

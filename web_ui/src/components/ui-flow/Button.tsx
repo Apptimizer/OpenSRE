@@ -5,7 +5,7 @@ import { clsx } from 'clsx';
 
 type Variant = 'primary' | 'secondary' | 'soft' | 'ghost';
 
-/** applift indigo tint (selection colour) — for secondary emphasis; red stays on the one primary action */
+/** applift indigo tint (selection colour). Main actions use soft (solid indigo); primary (brand red) is kept for the sign-in screen only. */
 export const ACCENT_BUTTON =
   'bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/25 dark:text-emerald-200 dark:hover:bg-emerald-500/35';
 

@@ -258,6 +258,9 @@ export default function SSOSettingsPage() {
           </div>
         </Panel>
 
+        {/* Provider + configuration only while SSO is on; form state stays in memory either way */}
+        {enabled && (
+        <>
         {/* Provider Selection */}
         <Panel className="p-6">
           <h2 className={`${sectionTitleClass} mb-4`}>Identity Provider</h2>
@@ -394,6 +397,8 @@ export default function SSOSettingsPage() {
             </p>
           </div>
         </Panel>
+        </>
+        )}
 
         {/* Test Result */}
         {testResult && (
@@ -415,18 +420,24 @@ export default function SSOSettingsPage() {
 
         {/* Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button onClick={handleTest} disabled={testing || !issuer}>
-            <TestTube className={`w-4 h-4 ${testing ? 'animate-pulse' : ''}`} />
-            {testing ? 'Testing...' : 'Test Connection'}
-          </Button>
+          {enabled ? (
+            <Button onClick={handleTest} disabled={testing || !issuer}>
+              <TestTube className={`w-4 h-4 ${testing ? 'animate-pulse' : ''}`} />
+              {testing ? 'Testing...' : 'Test Connection'}
+            </Button>
+          ) : <span />}
 
-          <Button variant="soft" onClick={handleSave} disabled={saving || !clientId}>
-            <Save className="w-4 h-4" />
-            {saving ? 'Saving...' : 'Save Configuration'}
-          </Button>
+          {/* Off with nothing saved: nothing to save. Off with a saved setup: Save persists the switch-off. */}
+          {(enabled || clientId) && (
+            <Button variant="soft" onClick={handleSave} disabled={saving || !clientId}>
+              <Save className="w-4 h-4" />
+              {saving ? 'Saving...' : 'Save Configuration'}
+            </Button>
+          )}
         </div>
 
         {/* Info */}
+        {enabled && (
         <Panel className="p-4">
           <div className="flex items-start gap-3">
             <Info className="w-5 h-5 text-slate-500 mt-0.5 flex-shrink-0" />
@@ -441,6 +452,7 @@ export default function SSOSettingsPage() {
             </div>
           </div>
         </Panel>
+        )}
       </div>
     </TeamPageShell>
   );
