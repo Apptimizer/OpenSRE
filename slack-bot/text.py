@@ -6,6 +6,36 @@ import re
 _MENTION = re.compile(r"<@[A-Z0-9]+>")
 _NON_ALNUM = re.compile(r"[^a-zA-Z0-9]+")
 _SKIP_SUBTYPES = frozenset({"bot_message", "message_changed", "message_deleted"})
+_CODE = re.compile(r"```.*?```|`[^`\n]+`", re.DOTALL)
+_HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
+_BOLD = re.compile(r"\*\*(.+?)\*\*|__(.+?)__")
+_ITALIC = re.compile(r"(?<![*\w])\*(?![\s*])(.+?)(?<![\s*])\*(?![*\w])")
+_STRIKE = re.compile(r"~~(.+?)~~")
+_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+_BULLET = re.compile(r"^(\s*)[*+-]\s+", re.MULTILINE)
+
+
+def _mrkdwn_prose(text: str) -> str:
+    # Bold becomes a placeholder first so the italic pass doesn't reread its stars.
+    text = _HEADING.sub(lambda m: f"\x00{m.group(1)}\x00", text)
+    text = _BOLD.sub(lambda m: f"\x00{m.group(1) or m.group(2)}\x00", text)
+    text = _BULLET.sub(lambda m: f"{m.group(1)}• ", text)
+    text = _ITALIC.sub(r"_\1_", text)
+    text = _STRIKE.sub(r"~\1~", text)
+    text = _LINK.sub(r"<\2|\1>", text)
+    text = re.sub(r"\x00\x00", "", text)
+    return text.replace("\x00", "*")
+
+
+def to_mrkdwn(text: str) -> str:
+    """Convert the agent's Markdown to Slack mrkdwn, leaving code untouched."""
+    out, pos = [], 0
+    for m in _CODE.finditer(text or ""):
+        out.append(_mrkdwn_prose(text[pos : m.start()]))
+        out.append(m.group(0))
+        pos = m.end()
+    out.append(_mrkdwn_prose((text or "")[pos:]))
+    return "".join(out)
 
 
 def strip_mention(text: str) -> str:
