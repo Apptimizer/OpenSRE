@@ -419,7 +419,7 @@ function StepTryItNow({ onNavigateAway }: { onNavigateAway: () => void }) {
         </div>
       </div>
 
-      <div className="bg-amber-50 dark:bg-amber-900/20 rounded-xl p-4 border border-amber-100 dark:border-amber-900/40">
+      <div className="bg-amber-50 dark:bg-amber-500/10 rounded-xl p-4 border border-amber-100 dark:border-amber-900/40">
         <p className="text-sm text-amber-800 dark:text-amber-200">
           <strong>Note:</strong> Investigation quality depends on your configured integrations.
           Without Grafana/K8s/AWS connected, the agent can reason but can&apos;t query real systems.

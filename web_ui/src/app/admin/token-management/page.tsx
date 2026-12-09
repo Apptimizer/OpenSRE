@@ -248,7 +248,7 @@ export default function TokenManagementPage() {
       case 'active':
         return <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-0.5 rounded-full"><CheckCircle className="w-3 h-3" /> Active</span>;
       case 'expiring':
-        return <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded-full"><Clock className="w-3 h-3" /> Expiring</span>;
+        return <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 rounded-full"><Clock className="w-3 h-3" /> Expiring</span>;
       case 'unused':
         return <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded-full"><AlertCircle className="w-3 h-3" /> Unused</span>;
       case 'revoked':
@@ -290,7 +290,7 @@ export default function TokenManagementPage() {
         }
       >
         {!orgId && (
-          <div className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-500/40 rounded-xl p-3">
+          <div className="text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/40 rounded-xl p-3">
             Loading organization information...
           </div>
         )}
@@ -579,7 +579,7 @@ export default function TokenManagementPage() {
                 {issuedTokenSecret && (
                   <>
                     <div className="text-sm text-slate-600 dark:text-slate-400 mb-4">Step 3 of 3: Copy Token</div>
-                    <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-500/40 rounded-lg p-4">
+                    <div className="bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/40 rounded-lg p-4">
                       <div className="flex items-start gap-2 text-amber-900 dark:text-amber-100 text-sm mb-3">
                         <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
                         <div>

@@ -41,7 +41,7 @@ function GitHubSetupContent() {
           </div>
         </Panel>
       ) : (
-        <Panel className="p-6 !bg-amber-50 dark:!bg-amber-900/20 border border-amber-200 dark:border-amber-500/40">
+        <Panel className="p-6 !bg-amber-50 dark:!bg-amber-500/10 border border-amber-200 dark:border-amber-500/40">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
             <div className="text-sm text-amber-800 dark:text-amber-200">

@@ -310,7 +310,7 @@ export default function AdminHomePage() {
         header={
           <PageHeader
             eyebrow="Organization"
-            title="Admin Dashboard"
+            title="Dashboard"
             subtitle="Monitor organization health and activity"
             actions={
               <div className="hidden md:block text-xs text-slate-500 dark:text-slate-400 text-right">

@@ -145,10 +145,8 @@ export default function AdminTemplatesPage() {
       header={
         <PageHeader
           eyebrow="Organization"
-          title="Template Marketplace"
+          title="Templates"
           subtitle="Browse pre-configured agent systems optimized for specific use cases."
-          backHref="/admin"
-          backLabel="Admin Dashboard"
         />
       }
     >

@@ -380,7 +380,7 @@ export default function OrgTreePage() {
         header={
           <PageHeader
             eyebrow="Organization"
-            title="Organization Tree"
+            title="Org Tree"
             subtitle={`Manage teams and hierarchy for ${orgId}`}
             actions={
               <div className="flex flex-wrap items-center gap-2">

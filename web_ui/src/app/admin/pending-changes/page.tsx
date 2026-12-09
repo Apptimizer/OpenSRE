@@ -137,7 +137,7 @@ export default function PendingChangesPage() {
   const pageHeader = (
     <PageHeader
       eyebrow="Organization"
-      title="Pending Changes"
+      title="Proposed Changes"
       subtitle="Review and approve configuration changes that require admin approval."
     />
   );

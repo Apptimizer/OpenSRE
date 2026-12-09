@@ -821,10 +821,8 @@ export default function AdminConfigPage() {
   const pageHeader = (
     <PageHeader
       eyebrow="Organization"
-      title="Configuration"
+      title="Org Configurations"
       subtitle="Manage agent, tool, and integration settings"
-      backHref="/admin"
-      backLabel="Admin Dashboard"
     />
   );
 

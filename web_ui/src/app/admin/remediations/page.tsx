@@ -150,7 +150,7 @@ export default function RemediationsPage() {
   const pageHeader = (
     <PageHeader
       eyebrow="Organization"
-      title="Remediation Queue"
+      title="Remediations"
       subtitle="Review and approve auto-remediation actions proposed by agents"
       actions={
         criticalCount > 0 ? (
@@ -342,7 +342,7 @@ export default function RemediationsPage() {
                   <label className={labelCls}>
                     Rollback Plan
                   </label>
-                  <p className="text-slate-600 bg-amber-50 dark:bg-amber-900/20 dark:text-slate-300 p-3 rounded-xl">
+                  <p className="text-slate-600 bg-amber-50 dark:bg-amber-500/10 dark:text-slate-300 p-3 rounded-xl">
                     {selectedRemediation.rollback_action}
                   </p>
                 </div>

@@ -255,7 +255,7 @@ export default function TeamContextPage() {
             overCap
               ? 'border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-900/20'
               : nearCap
-                ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20'
+                ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-500/10'
                 : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800'
           }`}
         >

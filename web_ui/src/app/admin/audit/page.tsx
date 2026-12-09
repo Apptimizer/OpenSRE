@@ -224,7 +224,7 @@ export default function AuditPage() {
   const pageHeader = (
     <PageHeader
       eyebrow="Organization"
-      title="Unified Audit Log"
+      title="Audit Log"
       subtitle="View all activity across tokens, configuration, and agent runs"
       actions={
         isAdmin ? (

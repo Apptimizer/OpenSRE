@@ -200,7 +200,7 @@ export default function SSOSettingsPage() {
   const header = (
     <PageHeader
       eyebrow="Organization"
-      title="Single Sign-On"
+      title="SSO"
       subtitle="Configure SSO to allow your organization to sign in with your identity provider."
     />
   );
@@ -352,7 +352,7 @@ export default function SSOSettingsPage() {
             {config?.has_client_secret ? (
               <p className="text-sm text-slate-600 dark:text-slate-300">SSO_CLIENT_SECRET detected on config-service</p>
             ) : (
-              <Panel className="p-4 !bg-amber-50 dark:!bg-amber-900/20 border border-amber-200 dark:border-amber-500/40">
+              <Panel className="p-4 !bg-amber-50 dark:!bg-amber-500/10 border border-amber-200 dark:border-amber-500/40">
                 <p className="text-sm text-amber-800 dark:text-amber-200">
                   <span className="font-semibold">SSO_CLIENT_SECRET not detected.</span> Set it on config-service (not in this form).
                 </p>

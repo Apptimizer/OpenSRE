@@ -33,6 +33,9 @@
 .dark {
   --background: var(--apl-neutral-800);
   --foreground: var(--apl-neutral-100);
+  /* Dark warning tints (amber-900/20 etc.) mix from the bright alert, not the brown 700. */
+  --color-amber-900: var(--apl-alert-500);
+  --color-amber-950: var(--apl-alert-500);
 }
 
 /*
