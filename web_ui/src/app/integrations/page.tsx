@@ -3,7 +3,7 @@ import { Button, EmptyState, PageHeader, TeamPageShell } from '@/components/ui-f
 
 export default function IntegrationsPage() {
   return (
-    <TeamPageShell header={<PageHeader eyebrow="Integrations" title="Integrations" />}>
+    <TeamPageShell header={<PageHeader eyebrow="Workspace" title="Integrations" subtitle="Integrations are configured in Tools & MCPs." />}>
       <EmptyState
         title="Integrations moved"
         description="Connect and configure your integrations from the Tools page."

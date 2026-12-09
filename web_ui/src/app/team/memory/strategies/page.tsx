@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { ChevronDown, Pencil, RotateCw, Trash2, X } from 'lucide-react';
 import { clsx } from 'clsx';
+import Link from 'next/link';
 import MarkdownFallback from '@/components/MarkdownFallback';
 import { Button, Chip, EmptyState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
@@ -257,6 +258,11 @@ export default function StrategiesPage() {
       <EmptyState
         title="No strategies yet"
         description="Strategies are auto-generated after multiple similar investigations. Run more episodes with the same issue type and component to unlock playbooks."
+        action={
+          <Link href="/team/agent-runs">
+            <Button variant="soft">View investigations</Button>
+          </Link>
+        }
       />
     );
   }

@@ -199,7 +199,7 @@ export default function SSOSettingsPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Single Sign-On"
       subtitle="Configure SSO to allow your organization to sign in with your identity provider."
     />

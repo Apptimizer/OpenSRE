@@ -268,7 +268,7 @@ export default function TokenManagementPage() {
       <TeamPageShell
         header={
           <PageHeader
-            eyebrow="Admin"
+            eyebrow="Organization"
             title="Token Management"
             subtitle="Manage authentication tokens across all teams"
             actions={

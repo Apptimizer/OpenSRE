@@ -144,7 +144,7 @@ export default function AdminTemplatesPage() {
     <TeamPageShell
       header={
         <PageHeader
-          eyebrow="Admin"
+          eyebrow="Organization"
           title="Template Marketplace"
           subtitle="Browse pre-configured agent systems optimized for specific use cases."
           backHref="/admin"

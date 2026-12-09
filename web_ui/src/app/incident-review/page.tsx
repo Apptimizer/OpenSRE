@@ -5,7 +5,7 @@ import { Button, EmptyState, PageHeader, TeamPageShell } from '@/components/ui-f
 
 export default function IncidentReviewIndex() {
   return (
-    <TeamPageShell header={<PageHeader eyebrow="Incident Review" title="Incident Review" />}>
+    <TeamPageShell header={<PageHeader eyebrow="Workspace" title="Incident Review" subtitle="Reviews now live with each run under Investigations." />}>
       <EmptyState
         title="Incident reviews are not available yet"
         description="Investigation reports and timelines live with each run."

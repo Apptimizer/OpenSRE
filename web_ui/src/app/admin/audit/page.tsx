@@ -223,7 +223,7 @@ export default function AuditPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Unified Audit Log"
       subtitle="View all activity across tokens, configuration, and agent runs"
       actions={
@@ -257,8 +257,9 @@ export default function AuditPage() {
       <Panel className="p-4 !overflow-visible">
         <div className="flex flex-wrap items-center gap-3">
           {/* Source filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Filter className="w-4 h-4 text-slate-400" />
+          <div className="relative w-full md:w-auto">
+          <div className="flex flex-nowrap md:flex-wrap items-center gap-2 overflow-x-auto md:overflow-visible whitespace-nowrap [scrollbar-width:none] pr-6 md:pr-0">
+            <Filter className="w-4 h-4 shrink-0 text-slate-400" />
             <span className="text-sm text-slate-500 dark:text-slate-400 mr-1">Sources:</span>
             {Object.entries(sourceColors).map(([source, style]) => (
               <Chip
@@ -271,6 +272,8 @@ export default function AuditPage() {
                 {source.charAt(0).toUpperCase() + source.slice(1)}
               </Chip>
             ))}
+          </div>
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white dark:from-slate-800 md:hidden" />
           </div>
 
           {/* Team filter */}

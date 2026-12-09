@@ -19,7 +19,7 @@ const labelClass = 'block text-sm text-slate-600 dark:text-slate-400 mb-1';
 const hintClass = 'text-xs text-slate-500 dark:text-slate-400 mt-1';
 const checkRowClass =
   'flex items-center gap-3 cursor-pointer p-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors';
-const checkboxClass = 'w-4 h-4 shrink-0 rounded border-slate-300 accent-emerald-600';
+const checkboxClass = 'h-4 w-4 shrink-0 rounded accent-[var(--apl-secondary-500)]';
 
 
 export default function SecurityPoliciesPage() {
@@ -79,7 +79,7 @@ export default function SecurityPoliciesPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Security Policies"
       subtitle="Organization-wide security settings that cannot be overridden by teams."
       actions={
@@ -90,8 +90,9 @@ export default function SecurityPoliciesPage() {
                 <Shield className="w-4 h-4" /> Saved
               </span>
             )}
-            <Button onClick={loadPolicies} disabled={policiesLoading} aria-label="Reload policies">
+            <Button variant="secondary" onClick={loadPolicies} disabled={policiesLoading} aria-label="Reload policies">
               <RefreshCcw className={`w-4 h-4 ${policiesLoading ? 'animate-spin' : ''}`} />
+              Reload
             </Button>
             <Button variant="soft" onClick={savePolicies} disabled={policiesSaving || !policies}>
               <Save className="w-4 h-4" />
@@ -201,6 +202,7 @@ export default function SecurityPoliciesPage() {
                   className={`${inputClass} font-mono text-sm`}
                 />
                 <p className={hintClass}>JSON array of config paths that teams cannot override</p>
+                <p className="text-xs text-slate-500">Example: [&quot;agents.planner.model&quot;]</p>
               </div>
               <div>
                 <label className={labelClass}>
@@ -218,6 +220,7 @@ export default function SecurityPoliciesPage() {
                   className={`${inputClass} font-mono text-sm`}
                 />
                 <p className={hintClass}>JSON object with maximum allowed values</p>
+                <p className="text-xs text-slate-500">Example: {'{'}&quot;max_turns&quot;: 200{'}'}</p>
               </div>
             </div>
           </Panel>

@@ -136,17 +136,9 @@ export default function PendingChangesPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Pending Changes"
       subtitle="Review and approve configuration changes that require admin approval."
-      actions={
-        isAdmin ? (
-          <Button onClick={loadChanges} disabled={loading}>
-            <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-        ) : undefined
-      }
     />
   );
 
@@ -176,7 +168,9 @@ export default function PendingChangesPage() {
   return (
     <TeamPageShell header={pageHeader}>
       {/* Filters */}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
+      <div className="flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
         {['pending', 'approved', 'rejected', ''].map((status) => (
           <Chip
             key={status || 'all'}
@@ -186,6 +180,13 @@ export default function PendingChangesPage() {
             {status === '' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
           </Chip>
         ))}
+      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background sm:hidden" />
+      </div>
+      <Button onClick={loadChanges} disabled={loading} title="Refresh" className="max-sm:px-3 shrink-0">
+        <RefreshCcw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        <span className="max-sm:sr-only">Refresh</span>
+      </Button>
       </div>
 
       {/* Changes List */}

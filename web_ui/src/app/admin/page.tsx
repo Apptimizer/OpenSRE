@@ -309,7 +309,7 @@ export default function AdminHomePage() {
       <TeamPageShell
         header={
           <PageHeader
-            eyebrow="Admin"
+            eyebrow="Organization"
             title="Admin Dashboard"
             subtitle="Monitor organization health and activity"
             actions={

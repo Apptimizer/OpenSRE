@@ -428,8 +428,8 @@ export default function TeamKnowledgePage() {
       header={
         <>
           <PageHeader
-            eyebrow="Knowledge Base"
-            title="Knowledge"
+            eyebrow="Workspace"
+            title="Knowledge Base"
             subtitle="Team docs and RAPTOR knowledge trees for semantic search and Q&A"
             actions={headerActions}
           />

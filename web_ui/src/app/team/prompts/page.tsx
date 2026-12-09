@@ -228,7 +228,7 @@ export default function TeamPromptsPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Agent Prompts"
+      eyebrow="Workspace"
       title="Agent Prompts"
       subtitle="Customize system prompts for your team's AI agents."
     />

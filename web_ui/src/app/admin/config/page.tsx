@@ -820,7 +820,7 @@ export default function AdminConfigPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Configuration"
       subtitle="Manage agent, tool, and integration settings"
       backHref="/admin"
@@ -854,7 +854,8 @@ export default function AdminConfigPage() {
     <TeamPageShell header={pageHeader}>
       {/* Tabs + Node Selector */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2">
+        <div className="relative min-w-0">
+        <div className="flex flex-nowrap md:flex-wrap gap-2 overflow-x-auto md:overflow-visible whitespace-nowrap -mx-5 px-5 md:mx-0 md:px-0 [scrollbar-width:none]">
           {[
             { id: 'agents', label: 'Agents' },
             { id: 'tools', label: 'Tools' },
@@ -870,6 +871,8 @@ export default function AdminConfigPage() {
               {tab.label}
             </Chip>
           ))}
+        </div>
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 -right-5 w-8 bg-gradient-to-l from-background md:hidden" />
         </div>
         <div className="flex items-center gap-3 min-w-0">
           <label htmlFor="config-node-select" className="text-sm text-slate-500 dark:text-slate-400 shrink-0">Viewing:</label>

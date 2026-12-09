@@ -322,8 +322,8 @@ export default function TeamAgentRunsPage() {
       header={
         <div className="flex flex-wrap items-end justify-between gap-6">
           <PageHeader
-            eyebrow="Investigations"
-            title="Runs"
+            eyebrow="Workspace"
+            title="Investigations"
             subtitle="Episode and thread summaries"
           />
           {!loading && investigationTotal > 0 && (

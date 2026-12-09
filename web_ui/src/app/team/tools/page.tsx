@@ -1002,8 +1002,8 @@ export default function TeamToolsPage() {
       header={
         <>
           <PageHeader
-            eyebrow="Tools & MCPs"
-            title="Tools"
+            eyebrow="Workspace"
+            title="Tools & MCPs"
             subtitle="Integrations, MCP servers, and skills available to your AI agents"
             actions={
               <Button variant="soft" onClick={() => setShowAddCustomModal(true)}>

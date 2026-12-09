@@ -149,7 +149,7 @@ export default function RemediationsPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Remediation Queue"
       subtitle="Review and approve auto-remediation actions proposed by agents"
       actions={

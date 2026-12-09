@@ -261,7 +261,7 @@ export default function OrgDefaultsPage() {
 
   const pageHeader = (
     <PageHeader
-      eyebrow="Admin"
+      eyebrow="Organization"
       title="Organization Defaults"
       subtitle="Set org-wide default prompts and MCP servers. Teams inherit these but can override."
     />

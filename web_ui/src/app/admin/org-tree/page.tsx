@@ -189,7 +189,10 @@ export default function OrgTreePage() {
       if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
       const data = await res.json();
       setNodes(data);
-      setTree(buildTree(data));
+      const built = buildTree(data);
+      setTree(built);
+      // Default to the root so the details panel is never empty.
+      setSelectedNode((prev) => prev ?? built[0] ?? null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -376,7 +379,7 @@ export default function OrgTreePage() {
       <TeamPageShell
         header={
           <PageHeader
-            eyebrow="Admin"
+            eyebrow="Organization"
             title="Organization Tree"
             subtitle={`Manage teams and hierarchy for ${orgId}`}
             actions={

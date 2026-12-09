@@ -233,8 +233,8 @@ export default function TeamDashboardPage() {
 
       <TeamPageShell className="space-y-6">
         <PageHeader
-          eyebrow="Dashboard"
-          title="Today"
+          eyebrow="Workspace"
+          title="Dashboard"
           subtitle="Monitor your AI agents and team activity"
           actions={
             <>

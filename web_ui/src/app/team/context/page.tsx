@@ -193,8 +193,8 @@ export default function TeamContextPage() {
     <TeamPageShell
       header={
         <PageHeader
-          eyebrow="Team Context"
-          title="Context"
+          eyebrow="Workspace"
+          title="Team Context"
           subtitle="Operating facts injected into every investigation's system prompt"
           actions={
             mode === 'view' ? (
@@ -204,13 +204,13 @@ export default function TeamContextPage() {
               </Button>
             ) : (
               <>
-                <Button type="button" variant="secondary" onClick={applyTemplate}>
+                <Button type="button" variant="secondary" onClick={applyTemplate} title="Start from template" className="max-sm:px-3">
                   <LayoutTemplate className="w-4 h-4" />
-                  Start from template
+                  <span className="max-sm:sr-only">Start from template</span>
                 </Button>
-                <Button type="button" variant="secondary" onClick={addSection}>
+                <Button type="button" variant="secondary" onClick={addSection} title="Add section" className="max-sm:px-3">
                   <Plus className="w-4 h-4" />
-                  Add section
+                  <span className="max-sm:sr-only">Add section</span>
                 </Button>
                 <Button
                   type="button"

@@ -15,7 +15,7 @@ function GitHubSetupContent() {
     <TeamPageShell
       header={
         <PageHeader
-          eyebrow="Integrations"
+          eyebrow="Workspace"
           title={installationId ? "GitHub App connected" : "Installation not confirmed"}
           subtitle="You can close this window and return to Slack."
         />

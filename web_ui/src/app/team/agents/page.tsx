@@ -584,8 +584,8 @@ export default function AgentSettingsPage() {
       header={
         <>
         <PageHeader
-          eyebrow="Agent Topology"
-          title="Agents"
+          eyebrow="Workspace"
+          title="Agent Topology"
           subtitle="Configure your multi-agent system topology, prompts, and behaviors"
           actions={
             <>

@@ -178,7 +178,7 @@ export default function TemplatesPage() {
   return (
     <TeamPageShell>
       <PageHeader
-        eyebrow="Agent Topology"
+        eyebrow="Workspace"
         title="Templates"
         subtitle="Pre-configured agent systems optimized for specific use cases"
       />
