@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useInvestigationLauncher } from '@/components/shell/InvestigationLauncherContext';
-import { PageHeader, Panel, StatusDot, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Panel, StatCard, StatusDot, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
 import type { ComponentProps } from 'react';
 
 interface TeamStats {
@@ -256,51 +256,15 @@ export default function TeamDashboardPage() {
 
         {/* Ops pulse stats: In flight + 3 KPI cards, one equal-height row (2x2 on phone) */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)] flex flex-col">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">In flight</span>
-              {liveInvestigationCount > 0 && (
-                <span className="inline-flex items-center h-6 px-2.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
-                  Active
-                </span>
-              )}
-            </div>
-            <div className="mt-3 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[28px] leading-8 font-semibold tracking-[-0.02em] text-slate-700 dark:text-white tabular-nums">
-                {liveInvestigationCount}
-              </span>
-              {(stats?.runsThisWeek ?? 0) > 0 && (
-                <span className="text-emerald-600 tabular-nums text-xs font-medium">
-                  / {stats?.runsThisWeek} this week
-                </span>
-              )}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums text-slate-500">
-              <span>
-                <span className="text-emerald-600 font-medium">{runStatusCounts.running}</span> running
-              </span>
-              <span>
-                <span className="text-amber-600 font-medium">{runStatusCounts.timeout}</span> timeout
-              </span>
-              <span>
-                <span className="text-slate-500 font-medium">{runStatusCounts.failed}</span> failed
-              </span>
-            </div>
-          </div>
-          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
-            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Total investigations</div>
-            <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums text-slate-700 dark:text-white">
-              {stats?.totalInvestigations ?? stats?.totalRuns ?? 0}
-            </div>
-          </div>
-          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
-            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Run success</div>
-            <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums text-slate-700 dark:text-white">{stats?.successRate ?? 0}%</div>
-          </div>
-          <div className="min-w-0 rounded-2xl bg-white p-5 shadow-[inset_0_0_0_1px_var(--apl-neutral-200)] dark:bg-slate-800 dark:shadow-[inset_0_0_0_1px_var(--apl-neutral-600)]">
-            <div className="text-xs font-bold uppercase tracking-[0.06em] text-slate-500">Avg run MTTD</div>
-            <div className="mt-3 text-[28px] leading-8 font-semibold tracking-[-0.02em] tabular-nums text-slate-700 dark:text-white">{formatMttd(stats?.avgMttdSeconds)}</div>
-          </div>
+          <StatCard
+            label="In flight"
+            value={liveInvestigationCount}
+            tone={liveInvestigationCount > 0 ? 'success' : undefined}
+            hint={`${runStatusCounts.running} running · ${runStatusCounts.timeout} timeout · ${runStatusCounts.failed} failed${(stats?.runsThisWeek ?? 0) > 0 ? ` · ${stats?.runsThisWeek} this week` : ''}`}
+          />
+          <StatCard label="Total investigations" value={stats?.totalInvestigations ?? stats?.totalRuns ?? 0} />
+          <StatCard label="Run success" value={stats?.totalRuns ? `${stats.successRate}%` : '—'} />
+          <StatCard label="Avg run MTTD" value={formatMttd(stats?.avgMttdSeconds)} />
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -17,7 +17,7 @@ import {
   Eye,
   Plug,
 } from 'lucide-react';
-import { PageHeader, Button, Chip, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, Chip, EmptyState, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
 
 interface Evidence {
   source_type: string;  // 'slack_thread', 'confluence_doc', 'agent_trace', etc.
@@ -289,12 +289,14 @@ export default function TeamPendingChangesPage() {
       {/* Changes List - Scrollable */}
       <div className="flex-1 overflow-y-auto min-h-0">
         {filteredChanges.length === 0 ? (
-          <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-12 text-center">
-            <GitPullRequest className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-            <p className="text-slate-500">
-              {filter === 'pending' ? 'No pending changes to review.' : 'No changes found.'}
-            </p>
-          </div>
+          <EmptyState
+            title={filter === 'pending' ? 'No pending changes' : 'No changes found'}
+            description={
+              filter === 'pending'
+                ? 'Changes proposed by the AI pipeline or teammates will show up here for review.'
+                : 'Nothing matches this filter yet.'
+            }
+          />
         ) : (
           <div className="space-y-4 pb-4">
             {filteredChanges.map((change) => (

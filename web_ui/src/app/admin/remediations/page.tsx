@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import type { ComponentType } from 'react';
 import { useIdentity } from '@/lib/useIdentity';
 import { RotateCw, RefreshCw, TrendingUp, Undo2, Trash2, Construction, Zap, AlertTriangle, CheckCircle } from 'lucide-react';
-import { PageHeader, Panel, TeamPageShell, Button, Chip, EmptyState, Skeleton } from '@/components/ui-flow';
+import { PageHeader, Panel, StatCard, TeamPageShell, Button, Chip, EmptyState, Skeleton } from '@/components/ui-flow';
 
 interface Remediation {
   id: string;
@@ -177,22 +177,18 @@ export default function RemediationsPage() {
     );
   }
 
-  const stat = (value: number, label: string, tone?: string) => (
-    <Panel className="p-5">
-      <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</div>
-      <div className={`mt-2 text-2xl font-semibold tabular-nums ${value > 0 && tone ? tone : 'text-slate-900 dark:text-white'}`}>{value}</div>
-    </Panel>
-  );
+  const executedCount = remediations.filter(r => r.status === 'executed').length;
+  const failedCount = remediations.filter(r => r.status === 'failed').length;
   const labelCls = 'block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1';
 
   return (
     <TeamPageShell header={pageHeader}>
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {stat(pendingCount, 'Pending approval', 'text-amber-600 dark:text-amber-400')}
-        {stat(remediations.filter(r => r.status === 'executed').length, 'Executed', 'text-green-600 dark:text-green-400')}
-        {stat(remediations.filter(r => r.status === 'rejected').length, 'Rejected')}
-        {stat(remediations.filter(r => r.status === 'failed').length, 'Failed', 'text-rose-600 dark:text-rose-400')}
+        <StatCard label="Pending approval" value={pendingCount} tone={pendingCount > 0 ? 'warning' : undefined} />
+        <StatCard label="Executed" value={executedCount} tone={executedCount > 0 ? 'success' : undefined} />
+        <StatCard label="Rejected" value={remediations.filter(r => r.status === 'rejected').length} />
+        <StatCard label="Failed" value={failedCount} tone={failedCount > 0 ? 'danger' : undefined} />
       </div>
 
       {/* Filter */}

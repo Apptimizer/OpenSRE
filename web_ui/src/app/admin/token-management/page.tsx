@@ -5,7 +5,6 @@ import { apiFetch } from '@/lib/apiClient';
 import { defaultOrgId } from '@/lib/defaultOrgId';
 import { useIdentity } from '@/lib/useIdentity';
 import { useEffect, useState } from 'react';
-import type { LucideIcon } from 'lucide-react';
 import {
   Copy,
   RefreshCcw,
@@ -21,7 +20,7 @@ import {
   Plus,
   ChevronDown,
 } from 'lucide-react';
-import { TeamPageShell, PageHeader, Panel, Button, EmptyState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
+import { TeamPageShell, PageHeader, Panel, StatCard, Button, EmptyState, Skeleton, listRowHoverClass } from '@/components/ui-flow';
 
 type TokenStatus = 'active' | 'expiring' | 'unused' | 'revoked';
 
@@ -304,10 +303,10 @@ export default function TokenManagementPage() {
 
         {/* Token Health Overview */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Kpi label="Active tokens" value={health.active} icon={CheckCircle} />
-          <Kpi label="Expiring soon" value={health.expiring} icon={Clock} tone="text-amber-600 dark:text-amber-400" note="< 7 days" />
-          <Kpi label="Unused" value={health.unused} icon={AlertCircle} note="Never used" />
-          <Kpi label="Revoked" value={health.revoked} icon={XCircle} tone="text-rose-600 dark:text-rose-400" />
+          <StatCard label="Active tokens" value={health.active} icon={CheckCircle} />
+          <StatCard label="Expiring soon" value={health.expiring} icon={Clock} tone={health.expiring > 0 ? 'warning' : undefined} hint="< 7 days" />
+          <StatCard label="Unused" value={health.unused} icon={AlertCircle} hint="Never used" />
+          <StatCard label="Revoked" value={health.revoked} icon={XCircle} tone={health.revoked > 0 ? 'danger' : undefined} />
         </div>
 
         {/* Filters */}
@@ -696,18 +695,5 @@ export default function TokenManagementPage() {
         )}
       </TeamPageShell>
     </RequireRole>
-  );
-}
-
-function Kpi({ label, value, icon: Icon, tone, note }: { label: string; value: number; icon?: LucideIcon; tone?: string; note?: string }) {
-  return (
-    <Panel className="p-5">
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
-        {Icon && <Icon className="w-4 h-4 text-slate-400" />}
-      </div>
-      <div className={`mt-2 text-2xl font-semibold tabular-nums ${value > 0 && tone ? tone : 'text-slate-900 dark:text-white'}`}>{value}</div>
-      {note && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{note}</p>}
-    </Panel>
   );
 }

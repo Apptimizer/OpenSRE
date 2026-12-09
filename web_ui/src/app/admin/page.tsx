@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { clsx } from 'clsx';
-import { PageHeader, Panel, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
+import { PageHeader, Panel, StatCard, TeamPageShell, listRowHoverClass } from '@/components/ui-flow';
 
 interface DurationPercentiles {
   p50: number;
@@ -285,7 +285,7 @@ export default function AdminHomePage() {
     { label: 'Total teams', value: stats?.totalTeams || 0, Icon: Users },
     { label: 'Active teams (7d)', value: stats?.activeTeams || 0, Icon: Activity },
     { label: 'Agent runs (30d)', value: stats?.totalRuns || 0, Icon: Bot },
-    { label: 'Success rate', value: `${stats?.successRate || 0}%`, Icon: TrendingUp },
+    { label: 'Success rate', value: stats?.totalRuns ? `${stats.successRate || 0}%` : '—', Icon: TrendingUp },
   ];
 
   const sectionTitle = 'text-lg font-semibold text-slate-700 dark:text-white';
@@ -336,33 +336,15 @@ export default function AdminHomePage() {
           <h2 className={clsx(sectionTitle, 'mb-4')}>Organization Overview</h2>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
             {statCards.map(({ label, value, Icon }) => (
-              <Panel key={label} className="p-5">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</span>
-                  <Icon className="w-4 h-4 text-slate-400 shrink-0" />
-                </div>
-                <div className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">{value}</div>
-              </Panel>
+              <StatCard key={label} label={label} value={value} icon={Icon} />
             ))}
-
-            <Panel className="p-5 col-span-2 lg:col-span-1">
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">MTTD (agent run duration)</span>
-                <Clock className="w-4 h-4 text-slate-400 shrink-0" />
-              </div>
-              {stats?.durationPercentiles ? (
-                <>
-                  <div className="mt-2 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {stats.durationPercentiles.p50}s
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                    P50 | P95: {stats.durationPercentiles.p95}s | P99: {stats.durationPercentiles.p99}s
-                  </div>
-                </>
-              ) : (
-                <div className="mt-2 text-2xl font-semibold text-slate-400 dark:text-slate-500">-</div>
-              )}
-            </Panel>
+            <StatCard
+              className="col-span-2 lg:col-span-1"
+              label="MTTD (agent run duration)"
+              icon={Clock}
+              value={stats?.durationPercentiles ? `${stats.durationPercentiles.p50}s` : '—'}
+              hint={stats?.durationPercentiles ? `P50 | P95: ${stats.durationPercentiles.p95}s | P99: ${stats.durationPercentiles.p99}s` : undefined}
+            />
           </div>
         </section>
 

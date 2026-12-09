@@ -1,5 +1,5 @@
 export { Button, ACCENT_BUTTON } from './Button';
-export { Chip } from './Chip';
+export { Chip, chipClass } from './Chip';
 export { PageHeader } from './PageHeader';
 export { TeamPageShell, TEAM_PAGE_COLUMN } from './TeamPageShell';
 export { Panel } from './Panel';
@@ -8,3 +8,4 @@ export { Skeleton } from './Skeleton';
 export { StatusDot } from './StatusDot';
 export { SuccessCheck } from './SuccessCheck';
 export { listRowHoverClass } from './listRow';
+export { StatCard } from './StatCard';

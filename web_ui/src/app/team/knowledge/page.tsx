@@ -23,7 +23,7 @@ import {
 import { TreeSelector, type EffectiveTree, type TreeStats } from '@/components/knowledge/TreeSelector';
 import { CreateTreeModal } from '@/components/knowledge/CreateTreeModal';
 import { UploadDocumentModal } from '@/components/knowledge/UploadDocumentModal';
-import { PageHeader, Button, EmptyState, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { PageHeader, Button, Chip, EmptyState, Skeleton, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
 
 // Lazy load the TreeExplorer since it's heavy
 const TreeExplorer = lazy(() =>
@@ -55,7 +55,7 @@ interface ProposedKBChange {
 
 type TabType = 'explorer' | 'documents' | 'proposed';
 
-/** Segmented tabs — same position/style for Explorer, Documents, and Proposed. */
+/** Chip-row tabs: same position/style for Explorer, Documents, and Proposed. */
 function KnowledgeTabs({
   activeTab,
   onTabChange,
@@ -67,38 +67,28 @@ function KnowledgeTabs({
   documentsCount: number;
   proposedCount: number;
 }) {
-  const tabClass = (tab: TabType) =>
-    `shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium rounded-lg transition-all flex items-center gap-2 ${
-      activeTab === tab
-        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-white'
-    }`;
-
+  const chipClass = 'shrink-0 inline-flex items-center gap-1.5';
   return (
-    <div className="-mx-5 px-5 md:mx-0 md:px-0 overflow-x-auto [scrollbar-width:none]">
-    <div
-      className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-xl p-1 w-fit"
-      role="tablist"
-      aria-label="Knowledge sections"
-    >
-      <button type="button" role="tab" aria-selected={activeTab === 'explorer'} onClick={() => onTabChange('explorer')} className={tabClass('explorer')}>
-        <Network className="w-4 h-4 shrink-0" />
-        Explorer
-      </button>
-      <button type="button" role="tab" aria-selected={activeTab === 'documents'} onClick={() => onTabChange('documents')} className={tabClass('documents')}>
-        <FileText className="w-4 h-4 shrink-0" />
-        Documents ({documentsCount})
-      </button>
-      <button type="button" role="tab" aria-selected={activeTab === 'proposed'} onClick={() => onTabChange('proposed')} className={tabClass('proposed')}>
-        <Sparkles className="w-4 h-4 shrink-0" />
-        Proposed
-        {proposedCount > 0 && (
-          <span className="w-5 h-5 rounded-full bg-emerald-100/60 text-emerald-700 text-xs flex items-center justify-center font-medium">
-            {proposedCount}
-          </span>
-        )}
-      </button>
-    </div>
+    <div className="relative">
+      <div
+        className="-mx-5 px-5 md:mx-0 md:px-0 flex items-center gap-2 whitespace-nowrap overflow-x-auto [scrollbar-width:none]"
+        role="tablist"
+        aria-label="Knowledge sections"
+      >
+        <Chip role="tab" aria-selected={activeTab === 'explorer'} active={activeTab === 'explorer'} onClick={() => onTabChange('explorer')} className={chipClass}>
+          <Network className="w-3.5 h-3.5 shrink-0" />
+          Explorer
+        </Chip>
+        <Chip role="tab" aria-selected={activeTab === 'documents'} active={activeTab === 'documents'} onClick={() => onTabChange('documents')} className={chipClass}>
+          <FileText className="w-3.5 h-3.5 shrink-0" />
+          Documents ({documentsCount})
+        </Chip>
+        <Chip role="tab" aria-selected={activeTab === 'proposed'} active={activeTab === 'proposed'} onClick={() => onTabChange('proposed')} className={chipClass}>
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          Proposed{proposedCount > 0 ? ` (${proposedCount})` : ''}
+        </Chip>
+      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 -right-5 w-8 bg-gradient-to-l from-background md:hidden" />
     </div>
   );
 }

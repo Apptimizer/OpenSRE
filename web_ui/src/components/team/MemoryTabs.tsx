@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { chipClass } from '@/components/ui-flow';
 import { usePathname } from 'next/navigation';
-import { clsx } from 'clsx';
 
 const TABS = [
   {
@@ -32,26 +32,23 @@ export function MemoryTabs() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Memory sections" className="border-b border-slate-200/80 dark:border-slate-600 -mt-2">
-      <div className="flex gap-1 overflow-x-auto scrollbar-none">
+    <nav aria-label="Memory sections" className="relative">
+      <div className="-mx-5 px-5 md:mx-0 md:px-0 flex gap-2 whitespace-nowrap overflow-x-auto [scrollbar-width:none]">
         {TABS.map((tab) => {
           const active = tab.isActive(pathname);
           return (
             <Link
               key={tab.href}
               href={tab.href}
-              className={clsx(
-                'shrink-0 px-2 sm:px-3 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors',
-                active
-                  ? 'border-emerald-600 text-emerald-700'
-                  : 'border-transparent text-slate-500 hover:text-slate-700',
-              )}
+              aria-current={active ? 'page' : undefined}
+              className={chipClass(active)}
             >
               {tab.label}
             </Link>
           );
         })}
       </div>
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 -right-5 w-8 bg-gradient-to-l from-background md:hidden" />
     </nav>
   );
 }

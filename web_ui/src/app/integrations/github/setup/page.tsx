@@ -16,13 +16,13 @@ function GitHubSetupContent() {
       header={
         <PageHeader
           eyebrow="Integrations"
-          title={`GitHub App ${action === "install" ? "installed" : "updated"}`}
+          title={installationId ? "GitHub App connected" : "Installation not confirmed"}
           subtitle="You can close this window and return to Slack."
         />
       }
     >
       {installationId ? (
-        <Panel className="p-6 max-w-2xl">
+        <Panel className="p-6">
           <div className="flex items-start gap-4">
             <div className="w-10 h-10 shrink-0 bg-green-100 dark:bg-green-900/30 rounded-full flex items-center justify-center">
               <SuccessCheck className="w-6 h-6 text-green-600 dark:text-green-400" />
@@ -41,7 +41,7 @@ function GitHubSetupContent() {
           </div>
         </Panel>
       ) : (
-        <Panel className="p-6 max-w-2xl !bg-amber-50 dark:!bg-amber-900/20 border border-amber-200 dark:border-amber-500/40">
+        <Panel className="p-6 !bg-amber-50 dark:!bg-amber-900/20 border border-amber-200 dark:border-amber-500/40">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
             <div className="text-sm text-amber-800 dark:text-amber-200">
@@ -55,7 +55,7 @@ function GitHubSetupContent() {
         </Panel>
       )}
 
-      <Panel className="p-6 max-w-2xl">
+      <Panel className="p-6">
         <p className="text-sm text-slate-600 dark:text-slate-300 break-words">
           <strong className="text-slate-700 dark:text-white">Next step:</strong> Return to Slack and enter{" "}
           <code className="bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300 px-1 rounded">
@@ -73,7 +73,7 @@ export default function GitHubSetupPage() {
     <Suspense
       fallback={
         <TeamPageShell>
-          <Skeleton className="h-32 max-w-2xl w-full rounded-2xl" />
+          <Skeleton className="h-32 w-full rounded-2xl" />
         </TeamPageShell>
       }
     >

@@ -85,7 +85,7 @@ export function TeamSidebar({ collapsed: desktopCollapsed, onToggle, mobileOpen 
     )}
     <aside
       className={clsx(
-        'fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 bg-white px-3 py-6 pb-28 shadow-[inset_-1px_0_0_var(--apl-neutral-300)] transition-[width,transform] duration-200 ease-[var(--apl-ease)] dark:bg-slate-800 dark:shadow-[inset_-1px_0_0_var(--apl-neutral-600)]',
+        'fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 bg-white px-3 py-6 pb-28 shadow-[inset_-1px_0_0_var(--apl-neutral-300)] transition-[width,transform] duration-200 ease-[var(--apl-ease)] dark:bg-background dark:shadow-[inset_-1px_0_0_var(--apl-neutral-600)]',
         'md:sticky md:top-[57px] md:z-auto md:h-[calc(100dvh-57px)] md:w-[var(--sb-w)] md:translate-x-0',
         mobileOpen ? 'translate-x-0 shadow-[var(--apl-shadow-modal)]' : '-translate-x-full',
       )}

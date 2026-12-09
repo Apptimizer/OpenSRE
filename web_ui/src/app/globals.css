@@ -187,7 +187,7 @@
 .dark :is(.text-emerald-400, .text-emerald-500, .text-emerald-600, .text-emerald-700, .text-emerald-800,
           .text-forest, .text-forest-dark, .text-forest-light, .dark\:text-forest-light,
           .text-accent, .text-accent-deep, .hover\:text-emerald-700:hover, .hover\:text-emerald-800:hover):not(:disabled) {
-  color: var(--apl-secondary-300);
+  color: var(--apl-secondary-200);
 }
 .dark :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-yellow-600, .text-yellow-700) {
   color: var(--apl-alert-400);
@@ -221,6 +221,14 @@
 .dark :is(.border-slate-100, .border-slate-200, .border-slate-300, [class^="border-slate-200/"], [class*=" border-slate-200/"],
           [class^="border-slate-100/"], [class*=" border-slate-100/"]):not([class*="dark:border-"]) {
   border-color: var(--apl-neutral-600);
+}
+
+/* Alert tints with no dark:bg- of their own: a translucent amber, not the light cream. */
+.dark :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, [class^="bg-amber-50/"], [class*=" bg-amber-50/"]):not([class*="dark:bg-"]) {
+  background-color: color-mix(in srgb, var(--apl-alert-500) 14%, transparent);
+}
+.dark :is(.border-amber-200, .border-amber-300, [class^="border-amber-200/"], [class*=" border-amber-200/"]):not([class*="dark:border-"]) {
+  border-color: color-mix(in srgb, var(--apl-alert-500) 40%, transparent);
 }
 
 body {

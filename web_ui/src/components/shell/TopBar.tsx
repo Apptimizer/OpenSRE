@@ -19,7 +19,7 @@ export function TopBar({ sidebarWidth, onOpenMobileNav, homeHref = '/team', show
   const collapsed = sidebarWidth <= 64;
 
   return (
-    <header className="sticky top-0 z-40 bg-white shadow-[inset_0_-1px_0_var(--apl-neutral-300)] dark:bg-slate-800 dark:shadow-[inset_0_-1px_0_var(--apl-neutral-600)]">
+    <header className="sticky top-0 z-40 bg-white shadow-[inset_0_-1px_0_var(--apl-neutral-300)] dark:bg-background dark:shadow-[inset_0_-1px_0_var(--apl-neutral-600)]">
       <div className="flex items-center py-3">
         <button
           type="button"
