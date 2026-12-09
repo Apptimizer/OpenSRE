@@ -23,7 +23,8 @@ import {
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useInvestigationLauncher } from '@/components/shell/InvestigationLauncherContext';
-import { PageHeader, Panel, StatCard, StatusDot, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { Button, PageHeader, Panel, StatCard, StatusDot, listRowHoverClass, TeamPageShell } from '@/components/ui-flow';
+import { clsx } from 'clsx';
 import type { ComponentProps } from 'react';
 
 interface TeamStats {
@@ -123,7 +124,7 @@ export default function TeamDashboardPage() {
   const [episodes, setEpisodes] = useState<ThreadEpisode[]>([]);
   const [pending, setPending] = useState<PendingItems>({ configChanges: 0, knowledgeChanges: 0 });
   const [refreshing, setRefreshing] = useState(false);
-  const { registerOnComplete } = useInvestigationLauncher();
+  const { registerOnComplete, open: openLauncher } = useInvestigationLauncher();
 
   const {
     shouldShowWelcome,
@@ -268,8 +269,8 @@ export default function TeamDashboardPage() {
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <section className="lg:col-span-2">
-            <Panel className="flex flex-col max-h-[540px]">
+          <section className="lg:col-span-2 lg:h-0 lg:min-h-full">
+            <Panel className="flex flex-col max-h-[540px] lg:max-h-none lg:h-full">
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
                 <h2 className="text-base font-bold text-slate-700 dark:text-white">Recent Activity</h2>
                 <button
@@ -283,8 +284,9 @@ export default function TeamDashboardPage() {
               </div>
               <ul className="divide-y divide-slate-100 overflow-y-auto flex-1">
                 {recentThreads.length === 0 && (
-                  <li className="px-5 py-8 text-center text-sm text-slate-500">
+                  <li className="px-5 py-8 flex flex-col items-center gap-3 text-sm text-slate-500">
                     No recent investigations
+                    <Button variant="soft" onClick={openLauncher}>Start investigation</Button>
                   </li>
                 )}
                 {recentThreads.map(thread => {
@@ -356,11 +358,9 @@ export default function TeamDashboardPage() {
                       <GitPullRequest className="w-4 h-4 text-slate-400" />
                       <span className="text-sm font-medium text-slate-900">Config Changes</span>
                     </div>
-                    {pending.configChanges > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 tabular-nums">
-                        {pending.configChanges}
-                      </span>
-                    )}
+                    <span className={clsx('text-sm font-semibold tabular-nums', pending.configChanges > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500')}>
+                      {pending.configChanges}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">Awaiting approval</p>
                 </Link>
@@ -374,11 +374,9 @@ export default function TeamDashboardPage() {
                       <BookOpen className="w-4 h-4 text-slate-400" />
                       <span className="text-sm font-medium text-slate-900">Knowledge Changes</span>
                     </div>
-                    {pending.knowledgeChanges > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100/60 text-emerald-700 tabular-nums">
-                        {pending.knowledgeChanges}
-                      </span>
-                    )}
+                    <span className={clsx('text-sm font-semibold tabular-nums', pending.knowledgeChanges > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500')}>
+                      {pending.knowledgeChanges}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">Proposed changes</p>
                 </Link>

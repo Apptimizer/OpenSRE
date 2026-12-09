@@ -15,7 +15,6 @@ import {
   Sun,
   RefreshCcw,
   Bot,
-  ChevronRight,
   AlertTriangle,
   Shield,
   KeyRound,
@@ -628,7 +627,6 @@ export default function SettingsPage() {
               >
                 <tab.icon className="w-4 h-4 shrink-0" />
                 <span className="flex-1 text-left whitespace-nowrap">{tab.name}</span>
-                <ChevronRight className={`hidden md:block w-4 h-4 shrink-0 transition-transform ${activeTab === tab.id ? 'rotate-90' : ''}`} />
             </button>
           ))}
           
@@ -661,7 +659,7 @@ export default function SettingsPage() {
           {activeTab === 'general' && (
             <div className="space-y-6">
               <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Settings</h2>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Appearance</h2>
 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between py-3">

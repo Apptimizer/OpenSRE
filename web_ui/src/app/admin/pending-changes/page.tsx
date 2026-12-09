@@ -201,7 +201,7 @@ export default function PendingChangesPage() {
           description="Config and knowledge changes proposed by teams will appear here for review."
           action={
             statusFilter ? (
-              <Button variant="soft" onClick={() => setStatusFilter('')}>Show all changes</Button>
+              <Button variant="secondary" onClick={() => setStatusFilter('')}>Show all changes</Button>
             ) : undefined
           }
         />

@@ -351,7 +351,7 @@ export default function AdminHomePage() {
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Activity Feed - Takes 2 columns */}
-          <Panel className="lg:col-span-2 self-start">
+          <Panel className="lg:col-span-2 flex flex-col lg:h-0 lg:min-h-full">
             <div className={clsx(panelHead, 'flex items-center justify-between')}>
               <h2 className={sectionTitle}>Recent Activity</h2>
               <button className="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white flex items-center gap-1">
@@ -359,7 +359,7 @@ export default function AdminHomePage() {
                 Refresh
               </button>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-700">
+            <div className="divide-y divide-slate-100 dark:divide-slate-700 overflow-y-auto flex-1 min-h-0">
               {activities.length === 0 && (
                 <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No recent activity</div>
               )}
@@ -411,11 +411,9 @@ export default function AdminHomePage() {
                       <AlertCircle className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       <span className="text-sm font-semibold text-slate-700 dark:text-white">Remediations</span>
                     </div>
-                    {pending.remediations > 0 && (
-                      <span className={clsx(countPill, 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300')}>
-                        {pending.remediations}
-                      </span>
-                    )}
+                    <span className={clsx('text-sm font-semibold tabular-nums', pending.remediations > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500')}>
+                      {pending.remediations}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Awaiting approval</p>
                 </Link>
@@ -426,11 +424,9 @@ export default function AdminHomePage() {
                       <Settings className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       <span className="text-sm font-semibold text-slate-700 dark:text-white">Config Changes</span>
                     </div>
-                    {pending.configChanges > 0 && (
-                      <span className={clsx(countPill, 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300')}>
-                        {pending.configChanges}
-                      </span>
-                    )}
+                    <span className={clsx('text-sm font-semibold tabular-nums', pending.configChanges > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500')}>
+                      {pending.configChanges}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Awaiting approval</p>
                 </Link>
@@ -441,11 +437,9 @@ export default function AdminHomePage() {
                       <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       <span className="text-sm font-semibold text-slate-700 dark:text-white">Expiring Tokens</span>
                     </div>
-                    {pending.expiringTokens > 0 && (
-                      <span className={clsx(countPill, 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400')}>
-                        {pending.expiringTokens}
-                      </span>
-                    )}
+                    <span className={clsx('text-sm font-semibold tabular-nums', pending.expiringTokens > 0 ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500')}>
+                      {pending.expiringTokens}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Expiring within 7 days</p>
                 </Link>

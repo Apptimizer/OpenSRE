@@ -931,7 +931,7 @@ export default function AdminConfigPage() {
                 <div className="relative">
                   <button
                     onClick={() => setShowAgentTypeMenu(!showAgentTypeMenu)}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-100 text-emerald-600 hover:bg-emerald-200/60 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30 text-sm font-semibold rounded-lg transition-all"
+                    className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 text-white hover:bg-emerald-700 dark:hover:bg-emerald-400 text-sm font-semibold rounded-lg transition-all"
                   >
                     <span className="text-lg leading-none">+</span>
                     Add Agent

@@ -258,7 +258,7 @@ export default function TemplatesPage() {
         </div>
       ) : filteredTemplates.length === 0 ? (
         <EmptyState
-          title="No templates found"
+          title={searchQuery || selectedCategory ? 'No templates found' : 'No templates yet'}
           description={
             searchQuery || selectedCategory
               ? 'No templates match this search or category.'

@@ -296,6 +296,11 @@ export default function TeamPendingChangesPage() {
                 ? 'Changes proposed by the AI pipeline or teammates will show up here for review.'
                 : 'Nothing matches this filter yet.'
             }
+            action={
+              filter !== 'all' ? (
+                <Button variant="secondary" onClick={() => setFilter('all')}>Show all changes</Button>
+              ) : undefined
+            }
           />
         ) : (
           <div className="space-y-4 pb-4">

@@ -204,8 +204,12 @@ export default function AdminTemplatesPage() {
         </div>
       ) : templates.length === 0 ? (
         <EmptyState
-          title="No templates found"
-          description="Try a different search or category."
+          title={searchQuery || selectedCategory ? 'No templates found' : 'No templates yet'}
+          description={
+            searchQuery || selectedCategory
+              ? 'Try a different search or category.'
+              : 'Templates published to the marketplace will appear here.'
+          }
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
