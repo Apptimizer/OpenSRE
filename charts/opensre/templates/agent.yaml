@@ -84,6 +84,8 @@ spec:
   {{- if not .Values.services.agent.hpa.enabled }}
   replicas: {{ .Values.services.agent.replicas }}
   {{- end }}
+  strategy:
+    type: {{ .Values.services.agent.strategy | default "RollingUpdate" }}
   selector:
     matchLabels:
       app: opensre-agent

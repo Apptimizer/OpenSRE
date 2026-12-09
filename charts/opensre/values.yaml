@@ -288,6 +288,9 @@ services:
       enabled: true
   # Agent - SRE investigation agent with sandbox isolation support
   agent:
+    # Deployment strategy. Use Recreate when the sessions PVC is ReadWriteOnce:
+    # a rolling update deadlocks on Multi-Attach when the new pod lands on another node.
+    strategy: RollingUpdate
     # Pod scheduling (e.g. tainted node pools).
     nodeSelector: {}
     tolerations: []
